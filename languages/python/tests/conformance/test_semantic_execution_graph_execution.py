@@ -112,6 +112,38 @@ def test_nested_scenario_root_is_the_executing_scenario_input() -> None:
     assert result["observedPathDigest"] == fixture["execution"]["expectedObservedPathDigest"]
 
 
+def test_a_step_entered_on_null_computes_from_null() -> None:
+    # A decomposed transformation port is re-entered on the input it entered with,
+    # a recorded null included, on the serial loop and the graph-v2 coordinator.
+    repository_root = Path(__file__).resolve().parents[4]
+    fixture = json.loads((
+        repository_root / "conformance/execution-graph/fixtures/graph-execution-null-entering-input.sources.json"
+    ).read_text(encoding="utf-8"))
+    for declared in fixture["graphs"]:
+        graph = SemanticExecutionGraphCompiler().compile({**fixture["sources"], **declared["declaration"]})["graph"]
+        assert graph["graphType"] == declared["graphType"]
+        assert canonical_graph_digest(graph) == declared["expectedGraphDigest"]
+        assert len(graph["cells"]) == declared["expectedCellCount"]
+        assert len(graph["edges"]) == declared["expectedEdgeCount"]
+        rule = [
+            {
+                "mechanicId": mechanic_id,
+                "providerProfileId": "provider:null-entering-input",
+                "providerProfileDigest": "sha256:" + "0" * 64,
+                "implementationRef": "fixture-provider",
+            }
+            for mechanic_id in sorted({slot["mechanicId"] for slot in graph["requiredProviderSlots"]})
+        ]
+        for execution in fixture["executions"]:
+            result = execute_semantic_execution_graph(
+                {"overlayBindings": rule, "rootExecutionId": fixture["rootExecutionId"]},
+                {"canonicalGraph": graph, "input": execution["input"]},
+                {"providers": {"provider:null-entering-input": create_mechanic_provider()}},
+            )
+            assert result["disposition"] == "completed", (declared["graphType"], execution["label"])
+            assert result["outcome"] == execution["expectedOutcome"], (declared["graphType"], execution["label"], result["outcome"])
+
+
 def test_execute_entry_backfills_a_missing_overlay_digest() -> None:
     repository_root = Path(__file__).resolve().parents[4]
     fixture = json.loads((

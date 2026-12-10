@@ -152,6 +152,7 @@ public final class ConformanceSuite {
                 run("graph classification parity", ConformanceSuite::graphClassificationParity);
                 run("graph effect descent parity", ConformanceSuite::graphEffectDescentParity);
                 run("nested scenario root scope", ConformanceSuite::graphRootScopeParity);
+                run("a step entered on null computes from null", ConformanceSuite::nullEnteringInputGraph);
                 run("declared outcome variant classification", ConformanceSuite::declaredVariantClassification);
                 run("semantic execution graph overlay provider", ConformanceSuite::semanticExecutionGraphOverlayProvider);
                 run("semantic execution graph mechanic provider", ConformanceSuite::semanticExecutionGraphMechanicProvider);
@@ -374,6 +375,51 @@ public final class ConformanceSuite {
         equal(execution.get("expectedOutcome"), result.get("outcome"), "root scope outcome");
         equal(string(execution.get("expectedObservedPathDigest")), result.get("observedPathDigest"),
             "root scope observed path digest");
+    }
+
+    // A decomposed transformation port is re-entered on the input it entered with, a recorded
+    // null included, on the serial loop and the graph-v2 coordinator
+    // (conformance/execution-graph/fixtures/graph-execution-null-entering-input.sources.json).
+    private static void nullEnteringInputGraph() throws Exception {
+        Map<String, Object> fixture = object(JsonDocuments.read(Path.of(
+            "conformance", "execution-graph", "fixtures", "graph-execution-null-entering-input.sources.json")));
+        List<String> failures = new ArrayList<>();
+        for (Map<String, Object> declared : objects(fixture.get("graphs"))) {
+            Map<String, Object> sources = new LinkedHashMap<>(object(fixture.get("sources")));
+            sources.putAll(object(declared.get("declaration")));
+            Map<String, Object> graph = object(new SemanticExecutionGraphCompiler().compile(sources).get("graph"));
+            String graphType = string(declared.get("graphType"));
+            equal(graphType, graph.get("graphType"), "null entering input graph type");
+            equal(string(declared.get("expectedGraphDigest")), GraphNormalizer.canonicalGraphDigest(graph),
+                graphType + " null entering input graph digest");
+            equal(((Number) declared.get("expectedCellCount")).intValue(), objects(graph.get("cells")).size(),
+                graphType + " null entering input cell count");
+            equal(((Number) declared.get("expectedEdgeCount")).intValue(), objects(graph.get("edges")).size(),
+                graphType + " null entering input edge count");
+            java.util.TreeSet<String> mechanicIds = new java.util.TreeSet<>();
+            for (Map<String, Object> slot : objects(graph.get("requiredProviderSlots"))) mechanicIds.add(string(slot.get("mechanicId")));
+            List<Map<String, Object>> overlayBindings = new ArrayList<>();
+            for (String mechanicId : mechanicIds) {
+                overlayBindings.add(map("mechanicId", mechanicId, "providerProfileId", "provider:null-entering-input",
+                    "providerProfileDigest", "sha256:" + "0".repeat(64), "implementationRef", "fixture-provider"));
+            }
+            for (Map<String, Object> execution : objects(fixture.get("executions"))) {
+                Map<String, Object> configuration = new LinkedHashMap<>();
+                configuration.put("rootExecutionId", fixture.get("rootExecutionId"));
+                configuration.put("overlayBindings", overlayBindings);
+                Map<String, Object> carrier = new LinkedHashMap<>();
+                carrier.put("canonicalGraph", graph);
+                carrier.put("input", execution.get("input"));
+                Map<String, Object> context = new LinkedHashMap<>();
+                context.put("providers", Map.of("provider:null-entering-input", SemanticExecutionGraphMechanicProvider.createMechanicProvider()));
+                Map<String, Object> result = SemanticExecutionGraphExecutionProvider.executeSemanticExecutionGraph(
+                    configuration, carrier, context);
+                if (!"completed".equals(result.get("disposition")) || !java.util.Objects.equals(execution.get("expectedOutcome"), result.get("outcome"))) {
+                    failures.add(graphType + ": " + execution.get("label") + ": " + result.get("disposition") + " " + result.get("outcome"));
+                }
+            }
+        }
+        equal(List.of(), failures, "a step entered on null computes from null");
     }
 
     private static void declaredVariantClassification() throws Exception {

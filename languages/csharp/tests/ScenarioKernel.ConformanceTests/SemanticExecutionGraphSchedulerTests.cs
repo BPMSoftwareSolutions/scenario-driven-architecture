@@ -888,6 +888,67 @@ public sealed class SemanticExecutionGraphSchedulerTests
             result["observedPathDigest"]!.GetValue<string>());
     }
 
+    [Fact]
+    public async Task A_step_entered_on_null_computes_from_null()
+    {
+        // A decomposed transformation port is re-entered on the input it entered with,
+        // a recorded null included, on the serial loop and the graph-v2 coordinator.
+        var fixturePath = Path.Combine(
+            RepositoryPaths.RepositoryRoot,
+            "conformance",
+            "execution-graph",
+            "fixtures",
+            "graph-execution-null-entering-input.sources.json");
+        var fixture = JsonNode.Parse(await File.ReadAllTextAsync(fixturePath))!.AsObject();
+        var failures = new List<string>();
+        foreach (var declared in fixture["graphs"]!.AsArray().OfType<JsonObject>())
+        {
+            var sources = fixture["sources"]!.DeepClone().AsObject();
+            foreach (var member in declared["declaration"]!.AsObject()) sources[member.Key] = member.Value?.DeepClone();
+            var graph = new SemanticExecutionGraphCompiler().Compile(sources)["graph"]!.AsObject();
+            var graphType = declared["graphType"]!.GetValue<string>();
+            Assert.Equal(graphType, graph["graphType"]!.GetValue<string>());
+            Assert.Equal(declared["expectedGraphDigest"]!.GetValue<string>(), SemanticExecutionGraphCompiler.CanonicalGraphDigest(graph));
+            Assert.Equal(declared["expectedCellCount"]!.GetValue<int>(), graph["cells"]!.AsArray().Count);
+            Assert.Equal(declared["expectedEdgeCount"]!.GetValue<int>(), graph["edges"]!.AsArray().Count);
+            var overlayBindings = new JsonArray(graph["requiredProviderSlots"]!.AsArray()
+                .Select(slot => slot!["mechanicId"]!.GetValue<string>())
+                .Distinct(StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal)
+                .Select(mechanicId => (JsonNode)new JsonObject
+                {
+                    ["mechanicId"] = mechanicId,
+                    ["providerProfileId"] = "provider:null-entering-input",
+                    ["providerProfileDigest"] = "sha256:" + new string('0', 64),
+                    ["implementationRef"] = "fixture-provider"
+                }).ToArray());
+            foreach (var execution in fixture["executions"]!.AsArray().OfType<JsonObject>())
+            {
+                var result = await SemanticExecutionGraphExecutionProvider.ExecuteSemanticExecutionGraph(
+                    new JsonObject
+                    {
+                        ["overlayBindings"] = overlayBindings.DeepClone(),
+                        ["rootExecutionId"] = fixture["rootExecutionId"]!.DeepClone()
+                    },
+                    new JsonObject
+                    {
+                        ["canonicalGraph"] = graph.DeepClone(),
+                        ["input"] = execution["input"]?.DeepClone()
+                    },
+                    new Dictionary<string, GraphProvider>(StringComparer.Ordinal)
+                    {
+                        ["provider:null-entering-input"] = SemanticExecutionGraphMechanicProvider.CreateMechanicProvider()
+                    });
+                if (result["disposition"]?.GetValue<string>() != "completed"
+                    || !JsonNode.DeepEquals(execution["expectedOutcome"], result["outcome"]))
+                {
+                    failures.Add($"{graphType}: {execution["label"]}: {result["disposition"]} {result["outcome"]?.ToJsonString()}");
+                }
+            }
+        }
+        Assert.True(failures.Count == 0, string.Join("\n", failures));
+    }
+
     private static void AssertTiming(JsonObject testimony, string startedAt, string completedAt, double durationMilliseconds)
     {
         Assert.Equal(startedAt, testimony["startedAt"]!.GetValue<string>());

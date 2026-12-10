@@ -229,6 +229,10 @@ class _DispatchToken:
     # The provider activation whose declared port input this physical cell
     # consumes; it replaces the static-cell lookup used by graph-v1.
     provider_activation_key: str | None = None
+    # Whether a return recorded entering_input, so a recorded JSON null is told
+    # apart from none, as the graph-v1 loop reads its token's "resumeInput" member
+    # (conformance/execution-graph/fixtures/graph-execution-null-entering-input.sources.json).
+    has_entering_input: bool = False
 
 
 @dataclass
@@ -863,7 +867,7 @@ class SemanticExecutionGraphScheduler:
             return
         prepared: _PreparedCell
         if token.resume_execution_id is not None and cell["execution"].get("authorityId") == "operation:sda-authority-transformation-port.v1":
-            entering_input = token.entering_input if token.entering_input is not None else token.input
+            entering_input = token.entering_input if token.has_entering_input else token.input
             prepared = await self._v2_prepare_cell(
                 invocation, cell, entering_input, entering_input, execution_id, root_id,
                 self._scenario_root_input(token.cell_id, token.parent_execution_id),
@@ -1304,6 +1308,7 @@ class SemanticExecutionGraphScheduler:
                 branch_ordinal=branch_ordinal,
                 activation_order=activation_order,
                 provider_activation_key=execution_id if cell.get("altitude") == "provider" and destination_cell.get("altitude") == "physical" else None,
+                has_entering_input=edge["kind"] == "return" and bool(decomposition_inputs),
             ))
 
     # A completion routed on an edge carrying joinSlotId is one terminal branch

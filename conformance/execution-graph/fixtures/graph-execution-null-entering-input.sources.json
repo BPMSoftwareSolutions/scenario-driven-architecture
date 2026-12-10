@@ -1,0 +1,209 @@
+{
+    "fixtureType": "sda-graph-compilation.fixture.v1",
+    "fixtureId": "graph-execution-null-entering-input",
+    "meaning": "A step entered on null computes from null. The read step answers null when the note is absent or declared null. The answer step is a transformation port whose expression decomposes into mechanic cells. Once its decomposition returns, the scheduler re-enters the port on the input the port entered with, here null, and the port evaluates its whole expression on it: null is not found. Each language compiles these sources with its own compiler and runs every execution through its own scheduler, with its own mechanic provider bound to every slot, once as graph-v1 (the serial token loop) and once as graph-v2 (the declared concurrent coordinator, plan v4). Every expected outcome is what the steps compute in context, and every answer differs from the input it was computed from.",
+    "evidence": "Measured on 41205b51 with only this fixture and its tests applied. Node, Java and C# answered an absent or null note {found: true, note: {found: true, note: true}} as graph-v1 and as graph-v2: each scheduler took the null the answer step entered with for no recorded input (?? input, != null, EnteringInput ?? Input) and re-entered the step on its decomposition's result. Python answered all five as graph-v1, and as graph-v2 answered both null cases the same wrong way (entering_input is not None). Go and cpp are not built for staging and are not held on this line: go's mechanic provider here answers false for a path that reads nothing, so its read step never hands on a null.",
+    "sources": {
+        "capability": {
+            "capabilityId": "null-entering-input",
+            "rootScenarioId": "look-up"
+        },
+        "scenarios": [
+            {
+                "scenarioId": "look-up",
+                "input": {
+                    "inputId": "look-up-input",
+                    "contract": {
+                        "contractId": "request.v1"
+                    }
+                },
+                "event": {
+                    "eventId": "look-up-event",
+                    "executionAuthorityId": "look-up.v1"
+                },
+                "outcome": {
+                    "outcomeId": "look-up-outcome",
+                    "contract": {
+                        "contractId": "answer.v1"
+                    },
+                    "terminal": true
+                }
+            }
+        ],
+        "transitions": [],
+        "executionAuthorities": [
+            {
+                "id": "look-up.v1",
+                "owningScenarioId": "look-up",
+                "operations": [
+                    {
+                        "operationId": "look-up.read",
+                        "cellId": "cell:mechanic:look-up.read",
+                        "kind": "invoke-port",
+                        "portId": "look-up-read-port",
+                        "inputContractId": "request.v1",
+                        "outcomeContractId": "note.v1",
+                        "dependsOnOperationIds": [],
+                        "sourcePointer": "executionAuthorities/look-up/operations/0"
+                    },
+                    {
+                        "operationId": "look-up.answer",
+                        "cellId": "cell:mechanic:look-up.answer",
+                        "kind": "invoke-port",
+                        "portId": "look-up-answer-port",
+                        "inputContractId": "note.v1",
+                        "outcomeContractId": "answer.v1",
+                        "dependsOnOperationIds": [],
+                        "sourcePointer": "executionAuthorities/look-up/operations/1"
+                    }
+                ]
+            }
+        ],
+        "interfaceAuthority": {
+            "interfaceAuthorityType": "consumer-interface-authority.v1",
+            "contractValidatorCapabilityId": "sda-fixture-contract-validator.v1",
+            "interfaces": [],
+            "portBindings": [
+                {
+                    "portId": "look-up-read-port",
+                    "platformCapabilityId": "sda-authority-transformation-port.v1",
+                    "configuration": {
+                        "expression": {
+                            "op": "path",
+                            "from": "input",
+                            "path": "note"
+                        }
+                    }
+                },
+                {
+                    "portId": "look-up-answer-port",
+                    "platformCapabilityId": "sda-authority-transformation-port.v1",
+                    "configuration": {
+                        "expression": {
+                            "op": "if",
+                            "when": {
+                                "op": "equals",
+                                "left": {
+                                    "op": "type",
+                                    "value": {
+                                        "op": "path",
+                                        "from": "input",
+                                        "path": ""
+                                    }
+                                },
+                                "right": {
+                                    "op": "literal",
+                                    "value": "null"
+                                }
+                            },
+                            "then": {
+                                "op": "object",
+                                "fields": {
+                                    "found": {
+                                        "op": "literal",
+                                        "value": false
+                                    }
+                                }
+                            },
+                            "else": {
+                                "op": "object",
+                                "fields": {
+                                    "found": {
+                                        "op": "literal",
+                                        "value": true
+                                    },
+                                    "note": {
+                                        "op": "path",
+                                        "from": "input",
+                                        "path": ""
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            ],
+            "projectionBindings": []
+        }
+    },
+    "graphs": [
+        {
+            "graphType": "sda-semantic-execution-graph.v1",
+            "declaration": {},
+            "expectedGraphDigest": "sha256:ef5f4e25708b40684e9a57300cea133306362c7dd0830ad5669786c3a0158a12",
+            "expectedCellCount": 15,
+            "expectedEdgeCount": 15
+        },
+        {
+            "graphType": "sda-semantic-execution-graph.v2",
+            "declaration": {
+                "graphType": "sda-semantic-execution-graph.v2",
+                "requiredExecutionFeatures": [
+                    "declared-concurrent-dispatch.v1"
+                ],
+                "readyArbitration": "causal-activation-order.v1",
+                "executionBudget": {
+                    "maximumInFlightEffects": 2
+                }
+            },
+            "expectedGraphDigest": "sha256:bfba0bb9f11b666f8413dbede032fdbd02c9919a87f6ff82387c072ca1ce58d7",
+            "expectedCellCount": 15,
+            "expectedEdgeCount": 15
+        }
+    ],
+    "rootExecutionId": "execution:null-entering-input",
+    "executions": [
+        {
+            "label": "a present note is found and answered",
+            "input": {
+                "note": "kept"
+            },
+            "expectedOutcome": {
+                "found": true,
+                "note": "kept"
+            }
+        },
+        {
+            "label": "an absent note reads null, and null is not found",
+            "input": {
+                "other": "present"
+            },
+            "expectedOutcome": {
+                "found": false
+            }
+        },
+        {
+            "label": "a note declared null is not found",
+            "input": {
+                "note": null
+            },
+            "expectedOutcome": {
+                "found": false
+            }
+        },
+        {
+            "label": "an empty note is present, not absent",
+            "input": {
+                "note": ""
+            },
+            "expectedOutcome": {
+                "found": true,
+                "note": ""
+            }
+        },
+        {
+            "label": "a note shaped like an answer is answered whole",
+            "input": {
+                "note": {
+                    "found": false
+                }
+            },
+            "expectedOutcome": {
+                "found": true,
+                "note": {
+                    "found": false
+                }
+            }
+        }
+    ]
+}
