@@ -27,6 +27,13 @@
       "question": "Several tests ran providers declared in configuration.providers (a python module, a node module, a csharp type).",
       "ruling": "They stay native: a declared provider module is per-language data (G6), so one suite cannot declare it for every target. Their plan resolution (overlay rule, digest backfill, compile result) is held here with stub providers.",
       "rationale": "The provider-module resolution is the declared-provider family's; the carrier's plan resolution is this suite's."
+    },
+    {
+      "id": "a-step-entered-on-null-is-re-entered-on-null",
+      "question": "On what input is a decomposed transformation step re-entered when the input it entered with is null?",
+      "ruling": "On null, on the serial token loop and on the graph-v2 coordinator alike. Once its decomposition returns, the step is asked its whole expression on the input it recorded on the way in, so a step that tests for null answers what it computes from null.",
+      "rationale": "Absence is a value (value-graph-cell-outcome.v1). Re-entered on its decomposition's result instead, a look-up that tests for a null read answers as if it had found something.",
+      "evidence": "a-step-entered-on-null-computes-from-null-as-graph-v1 and -as-graph-v2, measured on 2026-12-10 before python's coordinator kept a recorded null: node, go, java and csharp passed both (their schedulers were fixed in 55b81a74), and python passed graph-v1 and failed graph-v2. Its coordinator asked cell:mechanic:look-up.answer on {found: true, note: true}, its decomposition's result, which no answer matches (STUB_UNANSWERED). The release line holds the same look-up in conformance/execution-graph/fixtures/graph-execution-null-entering-input.sources.json (fix/resident-line-reader-release ed44001e)."
     }
   ],
   "documents": {
@@ -62,6 +69,12 @@
     },
     "routes": {
       "file": "conformance/execution-graph/fixtures/scheduler-routes.plans.json"
+    },
+    "null-entering-input": {
+      "file": "conformance/execution-graph/fixtures/graph-execution-null-entering-input.sources.json"
+    },
+    "null-entering-input-graphs": {
+      "file": "conformance/execution-graph/fixtures/graph-execution-null-entering-input.canonical-graphs.json"
     }
   },
   "vectors": [
@@ -2310,6 +2323,4374 @@
                     },
                     "decompositionInput": {
                       "request": 1
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-step-entered-on-null-computes-from-null-as-graph-v1",
+      "purpose": "The look-up of conformance/execution-graph/fixtures/graph-execution-null-entering-input.sources.json, compiled as graph-v1, answers each request with what its two steps compute: a present, empty or answer-shaped note is found and answered whole, and an absent or null note is not found. The answer step is re-entered, once its decomposition returns, on the input it entered with, so for an absent or null note its whole expression is asked on null; the answers are what the pure mechanic provider computes from each call.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "observedPathDigest"
+      ],
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "overlayBindings": [
+                {
+                  "mechanicId": "equals",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "identity",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "literal",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "object",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "path",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "sda-authority-transformation-port.v1",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "type",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                }
+              ],
+              "rootExecutionId": {
+                "$document": "null-entering-input",
+                "path": "rootExecutionId"
+              }
+            },
+            "input": {
+              "canonicalGraph": {
+                "$document": "null-entering-input-graphs",
+                "path": "graph-v1"
+              },
+              "input": {
+                "$document": "null-entering-input",
+                "path": "executions.0.input"
+              }
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "note": "kept"
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read:expression",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": {
+                      "note": "kept"
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "kept"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "note": "kept"
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": {
+                      "note": "kept"
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "kept"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "kept",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left.value",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "kept"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "kept",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "string"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "string",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.right",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "null"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "null",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                "value": {
+                  "outcomeValue": false
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  false,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.found",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                "value": {
+                  "outcomeValue": true
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  true,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.note",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "kept"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "kept",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": true,
+                    "note": "kept"
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "found": true,
+                    "note": "kept"
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": true,
+                    "note": "kept"
+                  },
+                  "outcomeVariant": "VALUE"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "kept",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": true,
+                    "note": "kept"
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "$document": "null-entering-input",
+                "path": "executions.0.expectedOutcome"
+              },
+              "observedPathDigest": "sha256:0ce54d4c692e5510854a4c5a2642353caf2f8f9cf9a69369332f6054bad64c69"
+            },
+            "calls": {
+              "provider": [
+                [
+                  "provider:null-entering-input",
+                  {
+                    "note": "kept"
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read:expression",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": {
+                      "note": "kept"
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  {
+                    "note": "kept"
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": {
+                      "note": "kept"
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "kept",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left.value",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "kept",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "string",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.right",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "null",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  false,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.found",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  true,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.note",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "kept",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  {
+                    "found": true,
+                    "note": "kept"
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "kept",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "input": {
+            "configuration": {
+              "overlayBindings": [
+                {
+                  "mechanicId": "equals",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "identity",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "literal",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "object",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "path",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "sda-authority-transformation-port.v1",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "type",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                }
+              ],
+              "rootExecutionId": {
+                "$document": "null-entering-input",
+                "path": "rootExecutionId"
+              }
+            },
+            "input": {
+              "canonicalGraph": {
+                "$document": "null-entering-input-graphs",
+                "path": "graph-v1"
+              },
+              "input": {
+                "$document": "null-entering-input",
+                "path": "executions.1.input"
+              }
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "other": "present"
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read:expression",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": {
+                      "other": "present"
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": null
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "other": "present"
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": {
+                      "other": "present"
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": null
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  null,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left.value",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": null
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  null,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "null"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "null",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.right",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "null"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "null",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": false
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  false,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.found",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": true
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  true,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.note",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": true
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  true,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": true,
+                    "note": true
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "found": true,
+                    "note": true
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": true,
+                    "note": true
+                  },
+                  "outcomeVariant": "VALUE"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  null,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": false
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "$document": "null-entering-input",
+                "path": "executions.1.expectedOutcome"
+              },
+              "observedPathDigest": "sha256:ae690eb8efcf34efc3984f0c5da7cd6d30a216433fc31c467a5f911f2f1dca3d"
+            },
+            "calls": {
+              "provider": [
+                [
+                  "provider:null-entering-input",
+                  {
+                    "other": "present"
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read:expression",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": {
+                      "other": "present"
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  {
+                    "other": "present"
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": {
+                      "other": "present"
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  null,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left.value",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  null,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "null",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.right",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "null",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  false,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.found",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  true,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.note",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  true,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  {
+                    "found": true,
+                    "note": true
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  null,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "input": {
+            "configuration": {
+              "overlayBindings": [
+                {
+                  "mechanicId": "equals",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "identity",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "literal",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "object",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "path",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "sda-authority-transformation-port.v1",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "type",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                }
+              ],
+              "rootExecutionId": {
+                "$document": "null-entering-input",
+                "path": "rootExecutionId"
+              }
+            },
+            "input": {
+              "canonicalGraph": {
+                "$document": "null-entering-input-graphs",
+                "path": "graph-v1"
+              },
+              "input": {
+                "$document": "null-entering-input",
+                "path": "executions.2.input"
+              }
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "note": null
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read:expression",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": {
+                      "note": null
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": null
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "note": null
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": {
+                      "note": null
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": null
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  null,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left.value",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": null
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  null,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "null"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "null",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.right",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "null"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "null",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": false
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  false,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.found",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": true
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  true,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.note",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": true
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  true,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": true,
+                    "note": true
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "found": true,
+                    "note": true
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": true,
+                    "note": true
+                  },
+                  "outcomeVariant": "VALUE"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  null,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": false
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "$document": "null-entering-input",
+                "path": "executions.2.expectedOutcome"
+              },
+              "observedPathDigest": "sha256:ae690eb8efcf34efc3984f0c5da7cd6d30a216433fc31c467a5f911f2f1dca3d"
+            },
+            "calls": {
+              "provider": [
+                [
+                  "provider:null-entering-input",
+                  {
+                    "note": null
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read:expression",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": {
+                      "note": null
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  {
+                    "note": null
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": {
+                      "note": null
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  null,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left.value",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  null,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "null",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.right",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "null",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  false,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.found",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  true,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.note",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  true,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  {
+                    "found": true,
+                    "note": true
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  null,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "input": {
+            "configuration": {
+              "overlayBindings": [
+                {
+                  "mechanicId": "equals",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "identity",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "literal",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "object",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "path",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "sda-authority-transformation-port.v1",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "type",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                }
+              ],
+              "rootExecutionId": {
+                "$document": "null-entering-input",
+                "path": "rootExecutionId"
+              }
+            },
+            "input": {
+              "canonicalGraph": {
+                "$document": "null-entering-input-graphs",
+                "path": "graph-v1"
+              },
+              "input": {
+                "$document": "null-entering-input",
+                "path": "executions.3.input"
+              }
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "note": ""
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read:expression",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": {
+                      "note": ""
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": ""
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "note": ""
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": {
+                      "note": ""
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": ""
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left.value",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                "value": {
+                  "outcomeValue": ""
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "string"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "string",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.right",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "null"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "null",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                "value": {
+                  "outcomeValue": false
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  false,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.found",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                "value": {
+                  "outcomeValue": true
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  true,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.note",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                "value": {
+                  "outcomeValue": ""
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": true,
+                    "note": ""
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "found": true,
+                    "note": ""
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": true,
+                    "note": ""
+                  },
+                  "outcomeVariant": "VALUE"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": true,
+                    "note": ""
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "$document": "null-entering-input",
+                "path": "executions.3.expectedOutcome"
+              },
+              "observedPathDigest": "sha256:0ce54d4c692e5510854a4c5a2642353caf2f8f9cf9a69369332f6054bad64c69"
+            },
+            "calls": {
+              "provider": [
+                [
+                  "provider:null-entering-input",
+                  {
+                    "note": ""
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read:expression",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": {
+                      "note": ""
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  {
+                    "note": ""
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": {
+                      "note": ""
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left.value",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "string",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.right",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "null",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  false,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.found",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  true,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.note",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  {
+                    "found": true,
+                    "note": ""
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "input": {
+            "configuration": {
+              "overlayBindings": [
+                {
+                  "mechanicId": "equals",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "identity",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "literal",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "object",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "path",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "sda-authority-transformation-port.v1",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "type",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                }
+              ],
+              "rootExecutionId": {
+                "$document": "null-entering-input",
+                "path": "rootExecutionId"
+              }
+            },
+            "input": {
+              "canonicalGraph": {
+                "$document": "null-entering-input-graphs",
+                "path": "graph-v1"
+              },
+              "input": {
+                "$document": "null-entering-input",
+                "path": "executions.4.input"
+              }
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "note": {
+                      "found": false
+                    }
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read:expression",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "note": {
+                        "found": false
+                      }
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": false
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "note": {
+                      "found": false
+                    }
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "note": {
+                        "found": false
+                      }
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": false
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "found": false
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left.value",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": false
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "found": false
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "object"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "object",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.right",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "null"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "null",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": false
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  false,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.found",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": true
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  true,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.note",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": false
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "found": false
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": true,
+                    "note": {
+                      "found": false
+                    }
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "found": true,
+                    "note": {
+                      "found": false
+                    }
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": true,
+                    "note": {
+                      "found": false
+                    }
+                  },
+                  "outcomeVariant": "VALUE"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "found": false
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": true,
+                    "note": {
+                      "found": false
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "$document": "null-entering-input",
+                "path": "executions.4.expectedOutcome"
+              },
+              "observedPathDigest": "sha256:0ce54d4c692e5510854a4c5a2642353caf2f8f9cf9a69369332f6054bad64c69"
+            },
+            "calls": {
+              "provider": [
+                [
+                  "provider:null-entering-input",
+                  {
+                    "note": {
+                      "found": false
+                    }
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read:expression",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "note": {
+                        "found": false
+                      }
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  {
+                    "note": {
+                      "found": false
+                    }
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "note": {
+                        "found": false
+                      }
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  {
+                    "found": false
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left.value",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  {
+                    "found": false
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "object",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.right",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "null",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  false,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.found",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  true,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.note",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  {
+                    "found": false
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  {
+                    "found": true,
+                    "note": {
+                      "found": false
+                    }
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  {
+                    "found": false
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-step-entered-on-null-computes-from-null-as-graph-v2",
+      "purpose": "The look-up of conformance/execution-graph/fixtures/graph-execution-null-entering-input.sources.json, compiled as graph-v2, answers each request with what its two steps compute: a present, empty or answer-shaped note is found and answered whole, and an absent or null note is not found. The answer step is re-entered, once its decomposition returns, on the input it entered with, so for an absent or null note its whole expression is asked on null; the answers are what the pure mechanic provider computes from each call.",
+      "observe": [
+        "disposition",
+        "outcome",
+        "observedPathDigest"
+      ],
+      "steps": [
+        {
+          "input": {
+            "configuration": {
+              "overlayBindings": [
+                {
+                  "mechanicId": "equals",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "identity",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "literal",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "object",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "path",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "sda-authority-transformation-port.v1",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "type",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                }
+              ],
+              "rootExecutionId": {
+                "$document": "null-entering-input",
+                "path": "rootExecutionId"
+              }
+            },
+            "input": {
+              "canonicalGraph": {
+                "$document": "null-entering-input-graphs",
+                "path": "graph-v2"
+              },
+              "input": {
+                "$document": "null-entering-input",
+                "path": "executions.0.input"
+              }
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "note": "kept"
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read:expression",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": {
+                      "note": "kept"
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "kept"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "note": "kept"
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": {
+                      "note": "kept"
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "kept"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "kept",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left.value",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "kept"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "kept",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "string"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "string",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.right",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "null"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "null",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                "value": {
+                  "outcomeValue": false
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  false,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.found",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                "value": {
+                  "outcomeValue": true
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  true,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.note",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "kept"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "kept",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": true,
+                    "note": "kept"
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "found": true,
+                    "note": "kept"
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": true,
+                    "note": "kept"
+                  },
+                  "outcomeVariant": "VALUE"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "kept",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": true,
+                    "note": "kept"
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "$document": "null-entering-input",
+                "path": "executions.0.expectedOutcome"
+              },
+              "observedPathDigest": "sha256:0ce54d4c692e5510854a4c5a2642353caf2f8f9cf9a69369332f6054bad64c69"
+            },
+            "calls": {
+              "provider": [
+                [
+                  "provider:null-entering-input",
+                  {
+                    "note": "kept"
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read:expression",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": {
+                      "note": "kept"
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  {
+                    "note": "kept"
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": {
+                      "note": "kept"
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "kept",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left.value",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "kept",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "string",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.right",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "null",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  false,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.found",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  true,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.note",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "kept",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  {
+                    "found": true,
+                    "note": "kept"
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "kept",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer",
+                    "rootInput": {
+                      "note": "kept"
+                    },
+                    "decompositionInput": "kept"
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "input": {
+            "configuration": {
+              "overlayBindings": [
+                {
+                  "mechanicId": "equals",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "identity",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "literal",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "object",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "path",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "sda-authority-transformation-port.v1",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "type",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                }
+              ],
+              "rootExecutionId": {
+                "$document": "null-entering-input",
+                "path": "rootExecutionId"
+              }
+            },
+            "input": {
+              "canonicalGraph": {
+                "$document": "null-entering-input-graphs",
+                "path": "graph-v2"
+              },
+              "input": {
+                "$document": "null-entering-input",
+                "path": "executions.1.input"
+              }
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "other": "present"
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read:expression",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": {
+                      "other": "present"
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": null
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "other": "present"
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": {
+                      "other": "present"
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": null
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  null,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left.value",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": null
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  null,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "null"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "null",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.right",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "null"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "null",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": false
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  false,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.found",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": true
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  true,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.note",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": true
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  true,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": true,
+                    "note": true
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "found": true,
+                    "note": true
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": true,
+                    "note": true
+                  },
+                  "outcomeVariant": "VALUE"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  null,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": false
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "$document": "null-entering-input",
+                "path": "executions.1.expectedOutcome"
+              },
+              "observedPathDigest": "sha256:ae690eb8efcf34efc3984f0c5da7cd6d30a216433fc31c467a5f911f2f1dca3d"
+            },
+            "calls": {
+              "provider": [
+                [
+                  "provider:null-entering-input",
+                  {
+                    "other": "present"
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read:expression",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": {
+                      "other": "present"
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  {
+                    "other": "present"
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": {
+                      "other": "present"
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  null,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left.value",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  null,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "null",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.right",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "null",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  false,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.found",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  true,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.note",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  true,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  {
+                    "found": true,
+                    "note": true
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  null,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer",
+                    "rootInput": {
+                      "other": "present"
+                    },
+                    "decompositionInput": null
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "input": {
+            "configuration": {
+              "overlayBindings": [
+                {
+                  "mechanicId": "equals",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "identity",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "literal",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "object",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "path",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "sda-authority-transformation-port.v1",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "type",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                }
+              ],
+              "rootExecutionId": {
+                "$document": "null-entering-input",
+                "path": "rootExecutionId"
+              }
+            },
+            "input": {
+              "canonicalGraph": {
+                "$document": "null-entering-input-graphs",
+                "path": "graph-v2"
+              },
+              "input": {
+                "$document": "null-entering-input",
+                "path": "executions.2.input"
+              }
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "note": null
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read:expression",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": {
+                      "note": null
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": null
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "note": null
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": {
+                      "note": null
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": null
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  null,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left.value",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": null
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  null,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "null"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "null",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.right",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "null"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "null",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": false
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  false,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.found",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": true
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  true,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.note",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": true
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  true,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": true,
+                    "note": true
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "found": true,
+                    "note": true
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": true,
+                    "note": true
+                  },
+                  "outcomeVariant": "VALUE"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  null,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": false
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "$document": "null-entering-input",
+                "path": "executions.2.expectedOutcome"
+              },
+              "observedPathDigest": "sha256:ae690eb8efcf34efc3984f0c5da7cd6d30a216433fc31c467a5f911f2f1dca3d"
+            },
+            "calls": {
+              "provider": [
+                [
+                  "provider:null-entering-input",
+                  {
+                    "note": null
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read:expression",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": {
+                      "note": null
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  {
+                    "note": null
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": {
+                      "note": null
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  null,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left.value",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  null,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "null",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.right",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "null",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  false,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.found",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  true,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.note",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  true,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  {
+                    "found": true,
+                    "note": true
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  null,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer",
+                    "rootInput": {
+                      "note": null
+                    },
+                    "decompositionInput": null
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "input": {
+            "configuration": {
+              "overlayBindings": [
+                {
+                  "mechanicId": "equals",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "identity",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "literal",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "object",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "path",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "sda-authority-transformation-port.v1",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "type",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                }
+              ],
+              "rootExecutionId": {
+                "$document": "null-entering-input",
+                "path": "rootExecutionId"
+              }
+            },
+            "input": {
+              "canonicalGraph": {
+                "$document": "null-entering-input-graphs",
+                "path": "graph-v2"
+              },
+              "input": {
+                "$document": "null-entering-input",
+                "path": "executions.3.input"
+              }
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "note": ""
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read:expression",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": {
+                      "note": ""
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": ""
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "note": ""
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": {
+                      "note": ""
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": ""
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left.value",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                "value": {
+                  "outcomeValue": ""
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "string"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "string",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.right",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "null"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "null",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                "value": {
+                  "outcomeValue": false
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  false,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.found",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                "value": {
+                  "outcomeValue": true
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  true,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.note",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                "value": {
+                  "outcomeValue": ""
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": true,
+                    "note": ""
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "found": true,
+                    "note": ""
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": true,
+                    "note": ""
+                  },
+                  "outcomeVariant": "VALUE"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": true,
+                    "note": ""
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "$document": "null-entering-input",
+                "path": "executions.3.expectedOutcome"
+              },
+              "observedPathDigest": "sha256:0ce54d4c692e5510854a4c5a2642353caf2f8f9cf9a69369332f6054bad64c69"
+            },
+            "calls": {
+              "provider": [
+                [
+                  "provider:null-entering-input",
+                  {
+                    "note": ""
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read:expression",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": {
+                      "note": ""
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  {
+                    "note": ""
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": {
+                      "note": ""
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left.value",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "string",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.right",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "null",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  false,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.found",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  true,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.note",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  {
+                    "found": true,
+                    "note": ""
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer",
+                    "rootInput": {
+                      "note": ""
+                    },
+                    "decompositionInput": ""
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "input": {
+            "configuration": {
+              "overlayBindings": [
+                {
+                  "mechanicId": "equals",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "identity",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "literal",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "object",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "path",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "sda-authority-transformation-port.v1",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                },
+                {
+                  "mechanicId": "type",
+                  "providerProfileId": "provider:null-entering-input",
+                  "providerProfileDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                  "implementationRef": "fixture-provider"
+                }
+              ],
+              "rootExecutionId": {
+                "$document": "null-entering-input",
+                "path": "rootExecutionId"
+              }
+            },
+            "input": {
+              "canonicalGraph": {
+                "$document": "null-entering-input-graphs",
+                "path": "graph-v2"
+              },
+              "input": {
+                "$document": "null-entering-input",
+                "path": "executions.4.input"
+              }
+            },
+            "answers": [
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "note": {
+                      "found": false
+                    }
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read:expression",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "note": {
+                        "found": false
+                      }
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": false
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "note": {
+                      "found": false
+                    }
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "note": {
+                        "found": false
+                      }
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": false
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "found": false
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left.value",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": false
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "found": false
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "object"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "object",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.right",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": "null"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  "null",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": false
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  false,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.found",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": true
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  true,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.note",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": false
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "found": false
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": true,
+                    "note": {
+                      "found": false
+                    }
+                  }
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "found": true,
+                    "note": {
+                      "found": false
+                    }
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": true,
+                    "note": {
+                      "found": false
+                    }
+                  },
+                  "outcomeVariant": "VALUE"
+                }
+              },
+              {
+                "match": [
+                  "provider:null-entering-input",
+                  {
+                    "found": false
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                "value": {
+                  "outcomeValue": {
+                    "found": true,
+                    "note": {
+                      "found": false
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "expected": {
+            "value": {
+              "disposition": "completed",
+              "outcome": {
+                "$document": "null-entering-input",
+                "path": "executions.4.expectedOutcome"
+              },
+              "observedPathDigest": "sha256:0ce54d4c692e5510854a4c5a2642353caf2f8f9cf9a69369332f6054bad64c69"
+            },
+            "calls": {
+              "provider": [
+                [
+                  "provider:null-entering-input",
+                  {
+                    "note": {
+                      "found": false
+                    }
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read:expression",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "note": {
+                        "found": false
+                      }
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  {
+                    "note": {
+                      "found": false
+                    }
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.read",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "note": {
+                        "found": false
+                      }
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  {
+                    "found": false
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left.value",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  {
+                    "found": false
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.left",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "object",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when.right",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  "null",
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.when",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  false,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.found",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  true,
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else.fields.note",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  {
+                    "found": false
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression.else",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  {
+                    "found": true,
+                    "note": {
+                      "found": false
+                    }
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer:expression",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
+                    }
+                  }
+                ],
+                [
+                  "provider:null-entering-input",
+                  {
+                    "found": false
+                  },
+                  {
+                    "cellId": "cell:mechanic:look-up.answer",
+                    "rootInput": {
+                      "note": {
+                        "found": false
+                      }
+                    },
+                    "decompositionInput": {
+                      "found": false
                     }
                   }
                 ]
