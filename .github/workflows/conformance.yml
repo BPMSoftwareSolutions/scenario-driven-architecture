@@ -86,14 +86,19 @@ jobs:
         run: go test ./platform ./conformance -count=1
 
       # The first compile keeps the SEJ engine self-contained: it must build from
-      # these four classes alone. Its behavior is held by the SEJ suites above.
+      # these seven classes alone, the engine and its loader with the contract
+      # admission that judges a program and the kernel root its contract is read
+      # from. Its behavior is held by the SEJ suites above.
       - name: Java native consumer graph and kernel conformance
         run: |
           javac --release 17 -encoding UTF-8 -d languages/java/target/sej-classes \
             languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationEngine.java \
             languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationProgram.java \
             languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationRefusalException.java \
-            languages/java/src/main/java/scenario/kernel/adapters/JsonDocuments.java
+            languages/java/src/main/java/scenario/kernel/adapters/JsonDocuments.java \
+            languages/java/src/main/java/scenario/kernel/adapters/KernelRoot.java \
+            languages/java/src/main/java/scenario/kernel/platform/SemanticContractCatalogAdmission.java \
+            languages/java/src/main/java/scenario/kernel/execution/ContractAdmissionException.java
           javac --release 17 -encoding UTF-8 -cp languages/java/target/sej-classes \
             -sourcepath languages/java/src/main/java \
             -d languages/java/target/sej-test-classes \

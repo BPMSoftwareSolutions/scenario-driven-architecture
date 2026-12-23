@@ -1,10 +1,9 @@
 package scenario.kernel.kernel.bootstrap;
 
-import java.net.URISyntaxException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import scenario.kernel.adapters.JsonDocuments;
+import scenario.kernel.adapters.KernelRoot;
 
 /**
  * Kernel boot configuration (python {@code kernel/bootstrap/runtime_configuration.py}).
@@ -33,8 +32,6 @@ public final class RuntimeConfiguration {
      * member it does not declare refuses the whole file, whatever its value.
      */
     public static final String BOOT_SCHEMA = "kernel/schemas/sfx-database-memory-runtime.v1.schema.json";
-
-    private static volatile Path kernelRoot;
 
     private RuntimeConfiguration() {}
 
@@ -121,23 +118,7 @@ public final class RuntimeConfiguration {
 
     /** The kernel's own root: the nearest ancestor of its code location that holds kernel/ and languages/. */
     public static Path sdaKernelRoot() {
-        Path root = kernelRoot;
-        if (root != null) return root;
-        Path current;
-        try {
-            current = Path.of(RuntimeConfiguration.class.getProtectionDomain().getCodeSource().getLocation().toURI())
-                .toAbsolutePath();
-        } catch (URISyntaxException | SecurityException | NullPointerException error) {
-            throw new IllegalStateException("SDA_KERNEL_ROOT_NOT_FOUND", error);
-        }
-        while (current != null) {
-            if (Files.isDirectory(current.resolve("kernel")) && Files.isDirectory(current.resolve("languages"))) {
-                kernelRoot = current;
-                return current;
-            }
-            current = current.getParent();
-        }
-        throw new IllegalStateException("SDA_KERNEL_ROOT_NOT_FOUND");
+        return KernelRoot.locate();
     }
 
     public static KernelBootConfiguration readKernelBootConfiguration() {

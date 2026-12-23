@@ -4,7 +4,7 @@
   "status": "TARGET - authored 2026-09-25 (Lane A2). Every vector is evaluated through the Node evaluator before this corpus is written: 42 checks passed. C# and Python must satisfy the same vectors through the same admitted authority.",
   "meaning": "The four CLI-4 binding transformations on the declared command-binding authority: bind-input (the canonical input document from the declared CLI input mapping and the parsed request input), build-reader-input (the declared read input from the operation row, the admitted request, the view, the selection and the selected scenario), build-testimony-request (the declared request contract materialized from an executed subject's plan and testimony), and assemble-execution-request (the admitted ScenarioExecutionRequest). The vectors are executable specification data: each carries its full scope and its exact result, refusal codes included.",
   "authority": [
-    "kernel/semantic-authority/consumer/command-binding.sej.v1.json (the four transformations; digest sha256:78f74bf41322eeb21febd88dead9e29d0e81001b9dcdfd873fc386d9c53ef566)",
+    "kernel/semantic-authority/consumer/command-binding.sej.v1.json (the four transformations; digest sha256:f5cb0c76c87fd17ada10da3488cdf3404373903849b2b24d1a2f492928f4893d)",
     "kernel/schemas/semantic-transformation-authority.schema.json (authority admission)",
     "kernel/schemas/semantic-primitives.schema.json (semanticId)",
     "kernel/schemas/semantic-execution-request.v1.schema.json (assemble-execution-request output contract)",

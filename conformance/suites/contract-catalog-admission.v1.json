@@ -9,7 +9,9 @@
       "A contract the catalog does not declare is MISSING_SDA_PLATFORM_CAPABILITY, never a silent pass; the platform semantic-value.v1 carrier is supplied when the catalog omits it.",
       "References resolve locally (#/$defs/...) and across catalog documents by schemaRef, schemaId, $id and their file names.",
       "A value outside the contract is answered false, not refused.",
-      "A contract that uses a schema keyword outside the supported mechanics, or a reference no catalog document resolves, cannot be judged: no value is admitted (fail closed), and the catalog's other contracts are unaffected."
+      "A contract that uses a schema keyword outside the supported mechanics, or a reference no catalog document resolves, cannot be judged: no value is admitted (fail closed), and the catalog's other contracts are unaffected.",
+      "A contract that refers to itself is judged at every depth: a reference is skipped only while it judges the same value, never for a value nested in it. A reference is known by the document that states it as well as its text: two documents may each state #/$defs/x and both are judged.",
+      "A pattern is an ECMAScript pattern: its end anchor is the end of the text, never the position before a final line feed."
     ]
   },
   "comparison": {
@@ -296,6 +298,80 @@
         "plain.v1": {
           "schema": {
             "type": "object"
+          }
+        }
+      }
+    },
+    "recursive-tree": {
+      "contracts": {
+        "tree.v1": {
+          "schemaId": "tree.v1",
+          "schema": {
+            "$id": "https://schemas.scenario-driven.dev/conformance/tree.v1.schema.json",
+            "$ref": "#/$defs/node",
+            "$defs": {
+              "node": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/$defs/node"
+                },
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "child": {
+                    "$ref": "#/$defs/node"
+                  },
+                  "children": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/node"
+                    }
+                  },
+                  "any": {
+                    "type": "array",
+                    "contains": {
+                      "$ref": "#/$defs/node"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "name.v1": {
+          "schema": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        }
+      }
+    },
+    "same-reference-two-documents": {
+      "contracts": {
+        "outer.v1": {
+          "schema": {
+            "$id": "https://schemas.scenario-driven.dev/conformance/outer.v1.schema.json",
+            "$ref": "#/$defs/value",
+            "$defs": {
+              "value": {
+                "$ref": "https://schemas.scenario-driven.dev/conformance/inner.v1.schema.json"
+              }
+            }
+          }
+        },
+        "inner.v1": {
+          "schema": {
+            "$id": "https://schemas.scenario-driven.dev/conformance/inner.v1.schema.json",
+            "$ref": "#/$defs/value",
+            "$defs": {
+              "value": {
+                "type": "string"
+              }
+            }
           }
         }
       }
@@ -872,6 +948,179 @@
           },
           "expected": {
             "value": true
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-recursive-contract-is-judged-at-every-depth",
+      "purpose": "a self-referring contract refuses an invalid value at the top and nested through a member, an item, a contained item and an additional member",
+      "configuration": {
+        "$configuration": "recursive-tree"
+      },
+      "steps": [
+        {
+          "input": {
+            "contractId": "tree.v1",
+            "value": {
+              "name": "a",
+              "child": {
+                "name": "b",
+                "child": {
+                  "name": "b"
+                }
+              },
+              "children": [
+                {
+                  "name": "b"
+                }
+              ],
+              "any": [
+                1,
+                {
+                  "name": "b"
+                }
+              ],
+              "extra": {
+                "name": "b"
+              }
+            }
+          },
+          "expected": {
+            "value": true
+          }
+        },
+        {
+          "input": {
+            "contractId": "tree.v1",
+            "value": {}
+          },
+          "expected": {
+            "value": false
+          }
+        },
+        {
+          "input": {
+            "contractId": "tree.v1",
+            "value": {
+              "name": "a",
+              "child": {}
+            }
+          },
+          "expected": {
+            "value": false
+          }
+        },
+        {
+          "input": {
+            "contractId": "tree.v1",
+            "value": {
+              "name": "a",
+              "child": {
+                "name": "b",
+                "child": {}
+              }
+            }
+          },
+          "expected": {
+            "value": false
+          }
+        },
+        {
+          "input": {
+            "contractId": "tree.v1",
+            "value": {
+              "name": "a",
+              "children": [
+                {
+                  "name": "b"
+                },
+                {}
+              ]
+            }
+          },
+          "expected": {
+            "value": false
+          }
+        },
+        {
+          "input": {
+            "contractId": "tree.v1",
+            "value": {
+              "name": "a",
+              "any": [
+                {}
+              ]
+            }
+          },
+          "expected": {
+            "value": false
+          }
+        },
+        {
+          "input": {
+            "contractId": "tree.v1",
+            "value": {
+              "name": "a",
+              "extra": {}
+            }
+          },
+          "expected": {
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "a-pattern-ends-at-the-end-of-the-text",
+      "purpose": "an end anchor does not admit a final line feed",
+      "configuration": {
+        "$configuration": "recursive-tree"
+      },
+      "steps": [
+        {
+          "input": {
+            "contractId": "name.v1",
+            "value": "abc"
+          },
+          "expected": {
+            "value": true
+          }
+        },
+        {
+          "input": {
+            "contractId": "name.v1",
+            "value": "abc\n"
+          },
+          "expected": {
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "the-same-reference-text-in-two-documents-is-two-references",
+      "purpose": "a reference stated by a second document is judged even when the first document stated the same text for the same value",
+      "configuration": {
+        "$configuration": "same-reference-two-documents"
+      },
+      "steps": [
+        {
+          "input": {
+            "contractId": "outer.v1",
+            "value": "text"
+          },
+          "expected": {
+            "value": true
+          }
+        },
+        {
+          "input": {
+            "contractId": "outer.v1",
+            "value": 5
+          },
+          "expected": {
+            "value": false
           }
         }
       ]

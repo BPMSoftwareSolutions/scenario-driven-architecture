@@ -5,18 +5,42 @@ import copy
 import hashlib
 import json
 import math
-import re
+from functools import lru_cache
+from pathlib import Path
 
+from .semantic_contract_catalog_admission import SemanticContractCatalogAdmission
 from .semantic_transformation_evaluator import evaluate, _refuse
 
 SUPPORTED = frozenset(("literal path object array let if equals structural-equals greater-than add subtract multiply divide modulo includes lookup "
     "format join try-parse-json call refuse matches type length unique object-entries object-from-entries "
-    "json-canonical map filter find some every document-select").split())
+    "json-canonical map filter find some every document-select merge").split())
 CEILINGS = {"steps": 200000, "depth": 64, "nodes": 20000, "stringLength": 262144, "documentBytes": 16777216}
+_SCHEMA_DIRECTORY = Path(__file__).resolve().parents[5] / "kernel/schemas"
 
 
 def _exact(value, required, optional=()):
     return isinstance(value, dict) and all(key in value for key in required) and set(value) <= set(required) | set(optional)
+
+
+@lru_cache(maxsize=1)
+def _program_contract():
+    """The program contract, admitted by the kernel's own contract admission.
+
+    Its outer shape and its expressions are two contracts because each refuses
+    with its own code.
+    """
+
+    def read(name):
+        return {"schema": json.loads((_SCHEMA_DIRECTORY / name).read_text(encoding="utf-8"))}
+
+    authority = read("semantic-transformation-authority.schema.json")
+
+    def definition(name):
+        return {"schema": {"$ref": f"{authority['schema']['$id']}#/$defs/{name}"}}
+
+    return SemanticContractCatalogAdmission({"contracts": {
+        "primitives": read("semantic-primitives.schema.json"), "authority": authority,
+        "envelope": definition("programEnvelope"), "expression": definition("programExpression")}})
 
 
 def load_transformation_program(authority_bytes, profile_bytes, bundle):
@@ -43,22 +67,22 @@ class TransformationProgram:
                     or not all(isinstance(items, list) and all(isinstance(item, str) for item in items) for items in spec.values())):
                 _refuse("SEJ_PROFILE_REJECTED")
         self.inspect(authority)
-        if (not _exact(authority, ("authorityType", "transformations"))
-                or authority["authorityType"] != "semantic-transformation-authority.v1"
-                or not isinstance(authority["transformations"], list) or not authority["transformations"]):
+        if not _program_contract().admits("envelope", authority):
             _refuse("SEJ_AUTHORITY_REJECTED")
         self.expressions = {}
         self.document_inputs = {}
         graph = {}
         for entry in authority["transformations"]:
-            if not _exact(entry, ("id", "expression"), ("documentInputs",)) or not isinstance(entry["id"], str) or not entry["id"] or entry["id"] in graph:
+            if entry["id"] in graph:
                 _refuse("SEJ_AUTHORITY_REJECTED")
-            names = entry.get("documentInputs", [])
-            if not isinstance(names, list) or any(not isinstance(name, str) or not name for name in names) or len(set(names)) != len(names):
-                _refuse("SEJ_AUTHORITY_REJECTED")
-            self.document_inputs[entry["id"]] = names
+            self.document_inputs[entry["id"]] = entry.get("documentInputs", [])
             self.expressions[entry["id"]] = entry["expression"]
             graph[entry["id"]] = []
+        for expression in self.expressions.values():
+            if not _program_contract().admits("expression", expression):
+                _refuse("SEJ_EXPRESSION_REJECTED")
+        # The contract has judged every operand. What is left is what it cannot
+        # state: the profile's operators, the limits and the references.
         nodes = 0
 
         def admit(expression, references, depth=0):
@@ -66,34 +90,21 @@ class TransformationProgram:
             nodes += 1
             if nodes > profile["limits"]["nodes"] or depth > profile["limits"]["depth"]:
                 _refuse("SEJ_LIMIT_EXCEEDED")
-            spec = profile["operations"].get(expression.get("op")) if isinstance(expression, dict) and isinstance(expression.get("op"), str) else None
-            if spec is None or not _exact(expression, ["op", *spec["required"]], spec.get("optional", [])):
+            spec = profile["operations"].get(expression["op"])
+            if spec is None:
                 _refuse("SEJ_EXPRESSION_REJECTED")
-            for key in spec.get("strings", []):
-                if key in expression and not isinstance(expression[key], str):
-                    _refuse("SEJ_EXPRESSION_REJECTED")
-            for key in spec.get("booleans", []):
-                if key in expression and type(expression[key]) is not bool:
-                    _refuse("SEJ_EXPRESSION_REJECTED")
             for key in spec.get("expressions", []):
                 admit(expression[key], references, depth + 1)
             for key in spec.get("maps", []):
-                if not isinstance(expression[key], dict):
-                    _refuse("SEJ_EXPRESSION_REJECTED")
                 for child in expression[key].values():
                     admit(child, references, depth + 1)
             for key in spec.get("lists", []):
-                if not isinstance(expression[key], list):
-                    _refuse("SEJ_EXPRESSION_REJECTED")
                 for child in expression[key]:
                     admit(child, references, depth + 1)
             if expression["op"] == "call":
                 references.append(expression["target"])
             if expression["op"] == "document-select" and not any(expression["document"] in names for names in self.document_inputs.values()):
                 _refuse("SEJ_REFERENCE_REJECTED")
-            if expression["op"] == "matches" and (len(expression["pattern"]) > 128 or not re.fullmatch(
-                    r"\^\[(?:[A-Za-z0-9]|A-Z|a-z|0-9)+\]\[(?:[A-Za-z0-9]|A-Z|a-z|0-9)+\]\*\$", expression["pattern"])):
-                _refuse("SEJ_EXPRESSION_REJECTED")
             if expression["op"] == "literal":
                 self.inspect(expression["value"])
 

@@ -48,6 +48,24 @@
     },
     "kernel-acceptance-bundle": {
       "file": "kernel/semantic-authority/consumer/kernel-acceptance.sej.bundle.v1.json"
+    },
+    "profile-v3": {
+      "file": "kernel/semantic-authority/consumer/sej-pure-profile.v3.json",
+      "as": "base64"
+    },
+    "command-binding-authority": {
+      "file": "kernel/semantic-authority/consumer/command-binding.sej.v1.json",
+      "as": "base64"
+    },
+    "command-binding-bundle": {
+      "file": "kernel/semantic-authority/consumer/command-binding.sej.bundle.v1.json"
+    },
+    "command-pipeline-authority": {
+      "file": "kernel/semantic-authority/consumer/command-pipeline.sej.v1.json",
+      "as": "base64"
+    },
+    "command-pipeline-bundle": {
+      "file": "kernel/semantic-authority/consumer/command-pipeline.sej.bundle.v1.json"
     }
   },
   "configurations": {
@@ -149,6 +167,46 @@
       },
       "bundle": {
         "$document": "kernel-acceptance-bundle"
+      }
+    },
+    "command-binding": {
+      "authority": {
+        "$document": "command-binding-authority"
+      },
+      "profile": {
+        "$document": "profile-v3"
+      },
+      "bundle": {
+        "$document": "command-binding-bundle"
+      }
+    },
+    "command-binding-tampered": {
+      "authority": "e30=",
+      "profile": {
+        "$document": "profile-v3"
+      },
+      "bundle": {
+        "$document": "command-binding-bundle"
+      }
+    },
+    "command-pipeline": {
+      "authority": {
+        "$document": "command-pipeline-authority"
+      },
+      "profile": {
+        "$document": "profile-v3"
+      },
+      "bundle": {
+        "$document": "command-pipeline-bundle"
+      }
+    },
+    "command-pipeline-tampered": {
+      "authority": "e30=",
+      "profile": {
+        "$document": "profile-v3"
+      },
+      "bundle": {
+        "$document": "command-pipeline-bundle"
       }
     }
   },
@@ -574,6 +632,119 @@
               },
               "exitCode": 0,
               "standardOutput": "{\"disposition\":\"terminated\",\"outcome\":{\"result\":{\"value\":{\"z\":[1,true,null],\"a\":\"text\"}}}}"
+            }
+          },
+          "expected": {
+            "refusal": "SEJ_AUTHORITY_DIGEST_MISMATCH"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "command-binding-loads-under-its-pin",
+      "purpose": "the command-binding program loads through the digest-pinned loader and executes as declared",
+      "configuration": {
+        "$configuration": "command-binding"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "assemble-execution-request",
+            "input": {
+              "selection": {
+                "capabilityId": "cap",
+                "namespaceId": "lab"
+              },
+              "target": "default",
+              "input": {
+                "a": 1
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "requestType": "scenario-execution-request.v1",
+              "capabilityId": "cap",
+              "target": "default",
+              "input": {
+                "a": 1
+              },
+              "namespaceId": "lab"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "command-binding-refuses-a-changed-authority",
+      "purpose": "the loader refuses command-binding authority bytes that differ from the pinned digest, before any execution",
+      "configuration": {
+        "$configuration": "command-binding-tampered"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "assemble-execution-request",
+            "input": {
+              "selection": {
+                "capabilityId": "cap",
+                "namespaceId": "lab"
+              },
+              "target": "default",
+              "input": {
+                "a": 1
+              }
+            }
+          },
+          "expected": {
+            "refusal": "SEJ_AUTHORITY_DIGEST_MISMATCH"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "command-pipeline-loads-under-its-pin",
+      "purpose": "the command-pipeline program loads through the digest-pinned loader and executes as declared",
+      "configuration": {
+        "$configuration": "command-pipeline"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "select-invocation",
+            "input": {
+              "operation": {},
+              "request": {
+                "subject": "say-hello-world",
+                "namespace": "lab"
+              }
+            }
+          },
+          "expected": {
+            "value": {
+              "capabilityId": "say-hello-world",
+              "namespaceId": "lab"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "command-pipeline-refuses-a-changed-authority",
+      "purpose": "the loader refuses command-pipeline authority bytes that differ from the pinned digest, before any execution",
+      "configuration": {
+        "$configuration": "command-pipeline-tampered"
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "select-invocation",
+            "input": {
+              "operation": {},
+              "request": {
+                "subject": "say-hello-world",
+                "namespace": "lab"
+              }
             }
           },
           "expected": {

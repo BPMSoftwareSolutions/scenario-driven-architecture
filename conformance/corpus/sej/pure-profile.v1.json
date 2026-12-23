@@ -40,6 +40,9 @@
     },
     "profile-v2": {
       "file": "kernel/semantic-authority/consumer/sej-pure-profile.v2.json"
+    },
+    "profile-v3": {
+      "file": "kernel/semantic-authority/consumer/sej-pure-profile.v3.json"
     }
   },
   "decisions": [
@@ -2408,6 +2411,587 @@
           },
           "expected": {
             "value": 1015568748
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "undeclared-operand-is-rejected",
+      "purpose": "an operand the operator does not declare is rejected",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "literal",
+                  "value": 1,
+                  "template": "x"
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile-v3"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": null
+          },
+          "expected": {
+            "refusal": "SEJ_EXPRESSION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "bare-value-operand-is-rejected",
+      "purpose": "an operand of a program is an expression, never a bare value",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "length",
+                  "value": 5
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile-v3"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": null
+          },
+          "expected": {
+            "refusal": "SEJ_EXPRESSION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "non-text-operand-is-rejected",
+      "purpose": "a text operand holding another type is rejected",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "format",
+                  "template": 5,
+                  "values": {}
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile-v3"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": null
+          },
+          "expected": {
+            "refusal": "SEJ_EXPRESSION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "identity-outside-the-contract-is-rejected",
+      "purpose": "a transformation identity is a semantic identity",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "Probe Name",
+                "expression": {
+                  "op": "literal",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile-v3"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "Probe Name",
+            "input": null
+          },
+          "expected": {
+            "refusal": "SEJ_AUTHORITY_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "operator-outside-the-profile-is-rejected",
+      "purpose": "an operator the contract knows and the pinned profile omits is rejected",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "trim",
+                  "value": {
+                    "op": "literal",
+                    "value": " a "
+                  }
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile-v3"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": null
+          },
+          "expected": {
+            "refusal": "SEJ_EXPRESSION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "merge-needs-the-profile-that-offers-it",
+      "purpose": "merge is rejected under a profile that does not offer it",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "merge",
+                  "values": []
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile-v2"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": null
+          },
+          "expected": {
+            "refusal": "SEJ_EXPRESSION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "merge-later-members-win",
+      "purpose": "merge combines objects in order, a later member replacing an earlier one and absence contributing nothing",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "merge",
+                  "values": [
+                    {
+                      "op": "literal",
+                      "value": {
+                        "a": 1,
+                        "b": 1
+                      }
+                    },
+                    {
+                      "op": "literal",
+                      "value": null
+                    },
+                    {
+                      "op": "literal",
+                      "value": {
+                        "b": 2
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile-v3"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": null
+          },
+          "expected": {
+            "value": {
+              "a": 1,
+              "b": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "merge-refuses-a-list",
+      "purpose": "merge refuses a value that is not an object",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "merge",
+                  "values": [
+                    {
+                      "op": "literal",
+                      "value": [
+                        1
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile-v3"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": null
+          },
+          "expected": {
+            "refusal": "OPERAND_NOT_OBJECT"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "merge-malformed-member-is-rejected",
+      "purpose": "a malformed expression in a list operand is rejected before execution",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "merge",
+                  "values": [
+                    {
+                      "op": "literal",
+                      "value": {}
+                    },
+                    {
+                      "op": "if"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile-v3"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": null
+          },
+          "expected": {
+            "refusal": "SEJ_EXPRESSION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "pattern-ending-in-a-line-feed-is-rejected",
+      "purpose": "the pattern grammar ends at the end of the text",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "matches",
+                  "value": {
+                    "op": "path",
+                    "from": "input",
+                    "path": ""
+                  },
+                  "pattern": "^[a-z][a-z]*$\n"
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile-v3"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": null
+          },
+          "expected": {
+            "refusal": "SEJ_EXPRESSION_REJECTED"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "pattern-fixed-repeat",
+      "purpose": "a class repeated a fixed number of times",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "matches",
+                  "value": {
+                    "op": "path",
+                    "from": "input",
+                    "path": ""
+                  },
+                  "pattern": "^[a-f0-9]{4}$"
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile-v3"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": "0a9f"
+          },
+          "expected": {
+            "value": true
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "pattern-fixed-repeat-is-exact",
+      "purpose": "a fixed repeat admits no more than its count",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "matches",
+                  "value": {
+                    "op": "path",
+                    "from": "input",
+                    "path": ""
+                  },
+                  "pattern": "^[a-f0-9]{4}$"
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile-v3"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": "0a9f0"
+          },
+          "expected": {
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "pattern-single-class",
+      "purpose": "one class alone matches one character",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "matches",
+                  "value": {
+                    "op": "path",
+                    "from": "input",
+                    "path": ""
+                  },
+                  "pattern": "^[a-z]$"
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile-v3"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": "ab"
+          },
+          "expected": {
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "pattern-punctuation-class",
+      "purpose": "a class may hold a dot, an underscore, a slash and a last hyphen",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "matches",
+                  "value": {
+                    "op": "path",
+                    "from": "input",
+                    "path": ""
+                  },
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]*$"
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile-v3"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": "a.b_c/d-e"
+          },
+          "expected": {
+            "value": true
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "pattern-unbounded-count-is-rejected",
+      "purpose": "a repeat above three digits is rejected",
+      "configuration": {
+        "value": {
+          "authority": {
+            "authorityType": "semantic-transformation-authority.v1",
+            "transformations": [
+              {
+                "id": "probe",
+                "expression": {
+                  "op": "matches",
+                  "value": {
+                    "op": "path",
+                    "from": "input",
+                    "path": ""
+                  },
+                  "pattern": "^[a]{1000}$"
+                }
+              }
+            ]
+          },
+          "profile": {
+            "$document": "profile-v3"
+          }
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "entry": "probe",
+            "input": null
+          },
+          "expected": {
+            "refusal": "SEJ_EXPRESSION_REJECTED"
           }
         }
       ]

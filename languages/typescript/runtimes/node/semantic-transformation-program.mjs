@@ -1,15 +1,34 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import { evaluateExpression } from './semantic-transformation-evaluator.mjs';
+import { createSynchronousSchemaAdmission } from './schema-contract-admission-provider.mjs';
 
 const supported = new Set(['literal', 'path', 'object', 'array', 'let', 'if', 'equals', 'structural-equals',
   'greater-than', 'add', 'subtract', 'multiply', 'divide', 'modulo', 'includes', 'lookup', 'format', 'join', 'try-parse-json', 'call', 'refuse', 'matches',
-  'type', 'length', 'unique', 'object-entries', 'object-from-entries', 'json-canonical', 'map', 'filter', 'find', 'some', 'every', 'document-select']);
+  'type', 'length', 'unique', 'object-entries', 'object-from-entries', 'json-canonical', 'map', 'filter', 'find', 'some', 'every', 'document-select', 'merge']);
 export function refuseProgram(code) { const error = new Error(code); error.code = code; throw error; }
 const object = value => value !== null && typeof value === 'object'
   && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
 const exact = (value, required, optional = []) => object(value)
   && required.every(key => Object.hasOwn(value, key)) && Object.keys(value).every(key => [...required, ...optional].includes(key));
 export const programDigest = bytes => 'sha256:' + crypto.createHash('sha256').update(bytes).digest('hex');
+
+// The program contract, admitted by the kernel's own contract admission: its
+// outer shape and its expressions are two contracts because each refuses with
+// its own code.
+let programAdmission;
+function programContract() {
+  if (!programAdmission) {
+    const read = name => ({ schema: JSON.parse(fs.readFileSync(new URL(`../../../../kernel/schemas/${name}`, import.meta.url), 'utf8')) });
+    const authority = read('semantic-transformation-authority.schema.json');
+    const definition = name => ({ schema: { $ref: `${authority.schema.$id}#/$defs/${name}` } });
+    programAdmission = createSynchronousSchemaAdmission({ contracts: {
+      primitives: read('semantic-primitives.schema.json'), authority,
+      envelope: definition('programEnvelope'), expression: definition('programExpression')
+    } }, { validateSchema: false });
+  }
+  return programAdmission;
+}
 
 // The bundle is fixed by the caller's admitted install, never by invocation data.
 // Digests bind both executable authority and the operation-admission profile.
@@ -38,41 +57,29 @@ export class TransformationProgram {
         refuseProgram('SEJ_PROFILE_REJECTED');
     }
     this.#inspect(authority);
-    if (!exact(authority, ['authorityType', 'transformations']) || authority.authorityType !== 'semantic-transformation-authority.v1'
-      || !Array.isArray(authority.transformations) || !authority.transformations.length) refuseProgram('SEJ_AUTHORITY_REJECTED');
+    if (!programContract().admits('envelope', authority)) refuseProgram('SEJ_AUTHORITY_REJECTED');
     this.#expressions = new Map();
     const graph = new Map();
     for (const entry of this.#authority.transformations) {
-      if (!exact(entry, ['id', 'expression'], ['documentInputs']) || typeof entry.id !== 'string' || !entry.id.length || this.#expressions.has(entry.id))
-        refuseProgram('SEJ_AUTHORITY_REJECTED');
-      const names = Object.hasOwn(entry, 'documentInputs') ? entry.documentInputs : [];
-      if (!Array.isArray(names) || names.some(name => typeof name !== 'string' || !name) || new Set(names).size !== names.length)
-        refuseProgram('SEJ_AUTHORITY_REJECTED');
-      this.#documentInputs.set(entry.id, names);
+      if (this.#expressions.has(entry.id)) refuseProgram('SEJ_AUTHORITY_REJECTED');
+      this.#documentInputs.set(entry.id, entry.documentInputs ?? []);
       this.#expressions.set(entry.id, entry.expression); graph.set(entry.id, []);
     }
+    for (const expression of this.#expressions.values())
+      if (!programContract().admits('expression', expression)) refuseProgram('SEJ_EXPRESSION_REJECTED');
+    // The contract has judged every operand. What is left is what it cannot
+    // state: the profile's operators, the limits and the references.
     let nodes = 0;
     const admit = (expression, references, depth = 0) => {
       if (++nodes > profile.limits.nodes || depth > profile.limits.depth) refuseProgram('SEJ_LIMIT_EXCEEDED');
-      const spec = object(expression) && typeof expression.op === 'string' && Object.hasOwn(profile.operations, expression.op) && profile.operations[expression.op];
-      if (!spec || !exact(expression, ['op', ...spec.required], spec.optional)) refuseProgram('SEJ_EXPRESSION_REJECTED');
-      for (const key of spec.strings ?? []) if (Object.hasOwn(expression, key) && typeof expression[key] !== 'string') refuseProgram('SEJ_EXPRESSION_REJECTED');
-      for (const key of spec.booleans ?? []) if (Object.hasOwn(expression, key) && typeof expression[key] !== 'boolean') refuseProgram('SEJ_EXPRESSION_REJECTED');
+      if (!Object.hasOwn(profile.operations, expression.op)) refuseProgram('SEJ_EXPRESSION_REJECTED');
+      const spec = profile.operations[expression.op];
       for (const key of spec.expressions ?? []) admit(expression[key], references, depth + 1);
-      for (const key of spec.maps ?? []) {
-        if (!object(expression[key])) refuseProgram('SEJ_EXPRESSION_REJECTED');
-        for (const child of Object.values(expression[key])) admit(child, references, depth + 1);
-      }
-      for (const key of spec.lists ?? []) {
-        if (!Array.isArray(expression[key])) refuseProgram('SEJ_EXPRESSION_REJECTED');
-        for (const child of expression[key]) admit(child, references, depth + 1);
-      }
+      for (const key of spec.maps ?? []) for (const child of Object.values(expression[key])) admit(child, references, depth + 1);
+      for (const key of spec.lists ?? []) for (const child of expression[key]) admit(child, references, depth + 1);
       if (expression.op === 'call') references.push(expression.target);
       if (expression.op === 'document-select' && ![...this.#documentInputs.values()].some(names => names.includes(expression.document)))
         refuseProgram('SEJ_REFERENCE_REJECTED');
-      if (expression.op === 'matches' && (expression.pattern.length > 128
-        || !/^\^\[(?:[A-Za-z0-9]|A-Z|a-z|0-9)+\]\[(?:[A-Za-z0-9]|A-Z|a-z|0-9)+\]\*\$$/.test(expression.pattern)))
-        refuseProgram('SEJ_EXPRESSION_REJECTED');
       if (expression.op === 'literal') this.#inspect(expression.value);
     };
     for (const [id, expression] of this.#expressions) admit(expression, graph.get(id));

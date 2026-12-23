@@ -6,8 +6,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"math"
-	"regexp"
+	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 	"unicode/utf16"
 	"unicode/utf8"
 )
@@ -46,6 +48,55 @@ func LoadTransformationProgram(authority, profile []byte, authorityDigest, profi
 	return NewTransformationProgram(authority, profile)
 }
 
+var (
+	programContractOnce      sync.Once
+	programContractAdmission *SemanticContractCatalogAdmission
+	programContractErr       error
+)
+
+// programContract is the program contract, admitted by the kernel's own
+// contract admission: its outer shape and its expressions are two contracts
+// because each refuses with its own code.
+func programContract() (*SemanticContractCatalogAdmission, error) {
+	programContractOnce.Do(func() {
+		programContractAdmission, programContractErr = loadProgramContract()
+	})
+	return programContractAdmission, programContractErr
+}
+
+func loadProgramContract() (*SemanticContractCatalogAdmission, error) {
+	consumer, err := graphDispatchConsumerDirectory()
+	if err != nil {
+		return nil, err
+	}
+	schemas := filepath.Join(consumer, "..", "..", "schemas")
+	read := func(name string) (any, error) {
+		data, err := os.ReadFile(filepath.Join(schemas, name))
+		if err != nil {
+			return nil, err
+		}
+		return DecodeJSON(data)
+	}
+	primitives, err := read("semantic-primitives.schema.json")
+	if err != nil {
+		return nil, err
+	}
+	authority, err := read("semantic-transformation-authority.schema.json")
+	if err != nil {
+		return nil, err
+	}
+	authorityID, _ := DecodedField(authority, "$id").(string)
+	definition := func(name string) any {
+		return map[string]any{"schema": map[string]any{"$ref": authorityID + "#/$defs/" + name}}
+	}
+	return NewSemanticContractCatalogAdmission(map[string]any{"contracts": map[string]any{
+		"primitives": map[string]any{"schema": primitives},
+		"authority":  map[string]any{"schema": authority},
+		"envelope":   definition("programEnvelope"),
+		"expression": definition("programExpression"),
+	}})
+}
+
 func exactObject(value any, required, optional []string) bool {
 	obj, ok := value.(*jsonObject)
 	if !ok {
@@ -81,7 +132,7 @@ func NewTransformationProgram(authorityBytes, profileBytes []byte) (*Transformat
 			return nil, refuse("SEJ_PROFILE_REJECTED")
 		}
 	}
-	supported := strings.Fields("literal path object array let if equals structural-equals greater-than add subtract multiply divide modulo includes lookup format join try-parse-json call refuse matches type length unique object-entries object-from-entries json-canonical map filter find some every document-select")
+	supported := strings.Fields("literal path object array let if equals structural-equals greater-than add subtract multiply divide modulo includes lookup format join try-parse-json call refuse matches type length unique object-entries object-from-entries json-canonical map filter find some every document-select merge")
 	for name, spec := range profile.Operations {
 		if !containsString(supported, name) || spec.Required == nil {
 			return nil, refuse("SEJ_PROFILE_REJECTED")
@@ -91,39 +142,44 @@ func NewTransformationProgram(authorityBytes, profileBytes []byte) (*Transformat
 		return nil, refuse("SEJ_AUTHORITY_REJECTED")
 	}
 	authority, err := DecodeJSON(authorityBytes)
-	if err != nil || !exactObject(authority, []string{"authorityType", "transformations"}, nil) || DecodedField(authority, "authorityType") != "semantic-transformation-authority.v1" {
+	if err != nil {
 		return nil, refuse("SEJ_AUTHORITY_REJECTED")
 	}
 	if _, err := program.inspect(authority); err != nil {
 		return nil, err
 	}
-	definitions, ok := DecodedField(authority, "transformations").([]any)
-	if !ok || len(definitions) == 0 {
+	contract, err := programContract()
+	if err != nil {
+		return nil, err
+	}
+	if admitted, err := contract.Admits("envelope", authority); err != nil {
+		return nil, err
+	} else if !admitted {
 		return nil, refuse("SEJ_AUTHORITY_REJECTED")
 	}
 	graph := map[string][]string{}
-	for _, entry := range definitions {
-		id, valid := DecodedField(entry, "id").(string)
-		_, duplicate := graph[id]
-		if !exactObject(entry, []string{"id", "expression"}, []string{"documentInputs"}) || !valid || id == "" || duplicate {
+	order := []string{}
+	for _, entry := range DecodedField(authority, "transformations").([]any) {
+		id := DecodedField(entry, "id").(string)
+		if _, duplicate := graph[id]; duplicate {
 			return nil, refuse("SEJ_AUTHORITY_REJECTED")
 		}
-		if declared, present := entry.(*jsonObject).get("documentInputs"); present {
-			names, ok := declared.([]any)
-			if !ok {
-				return nil, refuse("SEJ_AUTHORITY_REJECTED")
-			}
-			for _, item := range names {
-				name, ok := item.(string)
-				if !ok || name == "" || containsString(program.documentInputs[id], name) {
-					return nil, refuse("SEJ_AUTHORITY_REJECTED")
-				}
-				program.documentInputs[id] = append(program.documentInputs[id], name)
-			}
+		for _, name := range objectList(entry.(*jsonObject), "documentInputs") {
+			program.documentInputs[id] = append(program.documentInputs[id], name.(string))
 		}
 		program.expressions[id] = DecodedField(entry, "expression")
 		graph[id] = nil
+		order = append(order, id)
 	}
+	for _, id := range order {
+		if admitted, err := contract.Admits("expression", program.expressions[id]); err != nil {
+			return nil, err
+		} else if !admitted {
+			return nil, refuse("SEJ_EXPRESSION_REJECTED")
+		}
+	}
+	// The contract has judged every operand. What is left is what it cannot
+	// state: the profile's operators, the limits and the references.
 	nodes := 0
 	var admit func(any, *[]string, int) error
 	admit = func(value any, refs *[]string, depth int) error {
@@ -131,28 +187,11 @@ func NewTransformationProgram(authorityBytes, profileBytes []byte) (*Transformat
 		if nodes > profile.Limits["nodes"] || depth > profile.Limits["depth"] {
 			return refuse("SEJ_LIMIT_EXCEEDED")
 		}
-		expression, ok := value.(*jsonObject)
-		if !ok {
-			return refuse("SEJ_EXPRESSION_REJECTED")
-		}
+		expression, _ := value.(*jsonObject)
 		operation := objectText(expression, "op")
 		spec, exists := profile.Operations[operation]
-		if !exists || !exactObject(value, append([]string{"op"}, spec.Required...), spec.Optional) {
+		if !exists {
 			return refuse("SEJ_EXPRESSION_REJECTED")
-		}
-		for _, key := range spec.Strings {
-			if item, present := expression.get(key); present {
-				if _, ok := item.(string); !ok {
-					return refuse("SEJ_EXPRESSION_REJECTED")
-				}
-			}
-		}
-		for _, key := range spec.Booleans {
-			if item, present := expression.get(key); present {
-				if _, ok := item.(bool); !ok {
-					return refuse("SEJ_EXPRESSION_REJECTED")
-				}
-			}
 		}
 		for _, key := range spec.Expressions {
 			if err := admit(objectField(expression, key), refs, depth+1); err != nil {
@@ -160,22 +199,16 @@ func NewTransformationProgram(authorityBytes, profileBytes []byte) (*Transformat
 			}
 		}
 		for _, key := range spec.Maps {
-			child, ok := objectField(expression, key).(*jsonObject)
-			if !ok {
-				return refuse("SEJ_EXPRESSION_REJECTED")
-			}
-			for _, name := range child.order {
-				if err := admit(child.fields[name], refs, depth+1); err != nil {
-					return err
+			if children := objectChild(expression, key); children != nil {
+				for _, name := range children.order {
+					if err := admit(children.fields[name], refs, depth+1); err != nil {
+						return err
+					}
 				}
 			}
 		}
 		for _, key := range spec.Lists {
-			children, ok := objectField(expression, key).([]any)
-			if !ok {
-				return refuse("SEJ_EXPRESSION_REJECTED")
-			}
-			for _, child := range children {
+			for _, child := range objectList(expression, key) {
 				if err := admit(child, refs, depth+1); err != nil {
 					return err
 				}
@@ -193,22 +226,15 @@ func NewTransformationProgram(authorityBytes, profileBytes []byte) (*Transformat
 				return refuse("SEJ_REFERENCE_REJECTED")
 			}
 		}
-		if operation == "matches" {
-			pattern := objectText(expression, "pattern")
-			valid, _ := regexp.MatchString(`^\^\[(?:[A-Za-z0-9]|A-Z|a-z|0-9)+\]\[(?:[A-Za-z0-9]|A-Z|a-z|0-9)+\]\*\$$`, pattern)
-			if len(pattern) > 128 || !valid {
-				return refuse("SEJ_EXPRESSION_REJECTED")
-			}
-		}
 		if operation == "literal" {
 			_, err := program.inspect(objectField(expression, "value"))
 			return err
 		}
 		return nil
 	}
-	for id, expression := range program.expressions {
+	for _, id := range order {
 		refs := []string{}
-		if err := admit(expression, &refs, 0); err != nil {
+		if err := admit(program.expressions[id], &refs, 0); err != nil {
 			return nil, err
 		}
 		graph[id] = refs
@@ -246,7 +272,7 @@ func NewTransformationProgram(authorityBytes, profileBytes []byte) (*Transformat
 		visited[id] = true
 		return nil
 	}
-	for id := range graph {
+	for _, id := range order {
 		if err := visit(id, 0); err != nil {
 			return nil, err
 		}

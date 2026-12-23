@@ -1,0 +1,7 @@
+{
+  "bundleType": "semantic-transformation-bundle.v1",
+  "authorityRef": "command-pipeline.sej.v1.json",
+  "profileRef": "sej-pure-profile.v3.json",
+  "authorityDigest": "sha256:b1a5e8ca7108c9d85f0ace7676825f13d0a773d8ec278cfa6b2ab44f21cd0324",
+  "profileDigest": "sha256:8d0d438e452389a0f3b16897cc87295cf7a09d861f82c8b3c6126a91f62d1c8d"
+}

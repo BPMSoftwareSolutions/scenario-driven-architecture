@@ -2,47 +2,701 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.scenario-driven.dev/kernel/semantic-transformation-authority.v1.schema.json",
   "title": "Semantic Transformation Authority",
+  "description": "An SEJ program: declared transformations over JSON values. Every kernel admits a program by this contract before it executes; what a schema cannot state (digests, unique ids, the pinned profile, references, cycles, limits) the program loader judges.",
+  "$ref": "#/$defs/programEnvelope",
   "type": "object",
-  "additionalProperties": false,
-  "required": [
-    "authorityType",
-    "transformations"
-  ],
   "properties": {
-    "authorityType": {
-      "const": "semantic-transformation-authority.v1"
-    },
     "transformations": {
       "type": "array",
-      "minItems": 1,
       "items": {
         "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "id",
-          "expression"
-        ],
         "properties": {
-          "id": {
-            "$ref": "semantic-primitives.schema.json#/$defs/semanticId"
-          },
           "expression": {
-            "$ref": "#/$defs/expression"
-          },
-          "documentInputs": {
-            "type": "array",
-            "uniqueItems": true,
-            "items": {
-              "type": "string",
-              "minLength": 1
-            }
+            "$ref": "#/$defs/programExpression"
           }
         }
       }
     }
   },
   "$defs": {
+    "programEnvelope": {
+      "type": "object",
+      "description": "The outer shape of a program: its identity and its transformations, each expression not yet judged.",
+      "additionalProperties": false,
+      "required": [
+        "authorityType",
+        "transformations"
+      ],
+      "properties": {
+        "authorityType": {
+          "const": "semantic-transformation-authority.v1"
+        },
+        "transformations": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "expression"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "semantic-primitives.v1.schema.json#/$defs/semanticId"
+              },
+              "expression": {
+                "type": "object"
+              },
+              "documentInputs": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "programExpression": {
+      "description": "An expression of a program. Each operator declares its operands, operators with the same operands share a declaration, and every expression operand is itself a program expression.",
+      "type": "object",
+      "required": [
+        "op"
+      ],
+      "properties": {
+        "op": {
+          "type": "string",
+          "enum": [
+            "literal",
+            "bind-path",
+            "path",
+            "object",
+            "array",
+            "object-values",
+            "merge",
+            "map",
+            "flat-map",
+            "filter",
+            "find",
+            "some",
+            "every",
+            "includes",
+            "intersects",
+            "equals",
+            "length",
+            "greater-than",
+            "add",
+            "subtract",
+            "multiply",
+            "divide",
+            "modulo",
+            "if",
+            "unique",
+            "join",
+            "format",
+            "trim",
+            "lower-case",
+            "escape-html",
+            "sha256",
+            "base64-decode-utf8",
+            "json-stringify",
+            "canonicalize",
+            "directed-graph-closure",
+            "parse-json",
+            "try-parse-json",
+            "let",
+            "structural-equals",
+            "lookup",
+            "call",
+            "refuse",
+            "matches",
+            "type",
+            "object-entries",
+            "object-from-entries",
+            "json-canonical",
+            "document-select"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "literal"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "value"
+            ],
+            "properties": {
+              "op": {},
+              "value": {}
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "bind-path"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "path",
+              "value"
+            ],
+            "properties": {
+              "op": {},
+              "path": {
+                "type": "string"
+              },
+              "value": {
+                "$ref": "#/$defs/programExpression"
+              },
+              "from": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "path"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "op": {},
+              "path": {
+                "type": "string"
+              },
+              "from": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "object"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "fields"
+            ],
+            "properties": {
+              "op": {},
+              "fields": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/$defs/programExpression"
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "array"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "items"
+            ],
+            "properties": {
+              "op": {},
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/programExpression"
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "enum": [
+                  "object-values",
+                  "length",
+                  "unique",
+                  "trim",
+                  "lower-case",
+                  "escape-html",
+                  "sha256",
+                  "base64-decode-utf8",
+                  "json-stringify",
+                  "canonicalize",
+                  "directed-graph-closure",
+                  "parse-json",
+                  "type",
+                  "object-entries",
+                  "object-from-entries",
+                  "json-canonical"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "value"
+            ],
+            "properties": {
+              "op": {},
+              "value": {
+                "$ref": "#/$defs/programExpression"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "merge"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "values"
+            ],
+            "properties": {
+              "op": {},
+              "values": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/programExpression"
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "enum": [
+                  "map",
+                  "flat-map"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "from",
+              "as",
+              "value"
+            ],
+            "properties": {
+              "op": {},
+              "from": {
+                "$ref": "#/$defs/programExpression"
+              },
+              "as": {
+                "type": "string"
+              },
+              "value": {
+                "$ref": "#/$defs/programExpression"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "enum": [
+                  "filter",
+                  "find",
+                  "some",
+                  "every"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "from",
+              "as",
+              "where"
+            ],
+            "properties": {
+              "op": {},
+              "from": {
+                "$ref": "#/$defs/programExpression"
+              },
+              "as": {
+                "type": "string"
+              },
+              "where": {
+                "$ref": "#/$defs/programExpression"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "includes"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "in",
+              "value"
+            ],
+            "properties": {
+              "op": {},
+              "in": {
+                "$ref": "#/$defs/programExpression"
+              },
+              "value": {
+                "$ref": "#/$defs/programExpression"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "enum": [
+                  "intersects",
+                  "equals",
+                  "greater-than",
+                  "add",
+                  "subtract",
+                  "multiply",
+                  "divide",
+                  "modulo",
+                  "structural-equals"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "left",
+              "right"
+            ],
+            "properties": {
+              "op": {},
+              "left": {
+                "$ref": "#/$defs/programExpression"
+              },
+              "right": {
+                "$ref": "#/$defs/programExpression"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "if"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "when",
+              "then",
+              "else"
+            ],
+            "properties": {
+              "op": {},
+              "when": {
+                "$ref": "#/$defs/programExpression"
+              },
+              "then": {
+                "$ref": "#/$defs/programExpression"
+              },
+              "else": {
+                "$ref": "#/$defs/programExpression"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "join"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "value"
+            ],
+            "properties": {
+              "op": {},
+              "value": {
+                "$ref": "#/$defs/programExpression"
+              },
+              "separator": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "format"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "template",
+              "values"
+            ],
+            "properties": {
+              "op": {},
+              "template": {
+                "type": "string"
+              },
+              "values": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/$defs/programExpression"
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "try-parse-json"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "value"
+            ],
+            "properties": {
+              "op": {},
+              "value": {
+                "$ref": "#/$defs/programExpression"
+              },
+              "stripBom": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "let"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "bindings",
+              "value"
+            ],
+            "properties": {
+              "op": {},
+              "bindings": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/$defs/programExpression"
+                }
+              },
+              "value": {
+                "$ref": "#/$defs/programExpression"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "lookup"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "value",
+              "path"
+            ],
+            "properties": {
+              "op": {},
+              "value": {
+                "$ref": "#/$defs/programExpression"
+              },
+              "path": {
+                "$ref": "#/$defs/programExpression"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "call"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "target",
+              "value"
+            ],
+            "properties": {
+              "op": {},
+              "target": {
+                "type": "string"
+              },
+              "value": {
+                "$ref": "#/$defs/programExpression"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "refuse"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "code"
+            ],
+            "properties": {
+              "op": {},
+              "code": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "matches"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "value",
+              "pattern"
+            ],
+            "properties": {
+              "op": {},
+              "value": {
+                "$ref": "#/$defs/programExpression"
+              },
+              "pattern": {
+                "$ref": "#/$defs/matchesPattern"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "document-select"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "document",
+              "selections"
+            ],
+            "properties": {
+              "op": {},
+              "document": {
+                "type": "string"
+              },
+              "selections": {
+                "$ref": "#/$defs/programExpression"
+              },
+              "stripBom": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      ]
+    },
+    "matchesPattern": {
+      "description": "An anchored character class, alone, repeated a fixed number of times, or followed by one class repeated without bound. At most one part repeats without a fixed count, so matching never backtracks exponentially.",
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^\\^\\[(?:A-Z|a-z|a-f|0-9|[A-Za-z0-9._/])+-?\\](?:\\{[1-9][0-9]{0,2}\\}|\\[(?:A-Z|a-z|a-f|0-9|[A-Za-z0-9._/])+-?\\]\\*)?\\$$"
+    },
     "expression": {
+      "description": "An expression evaluated outside a program, where an operand may also be a bare value.",
       "type": "object",
       "required": [
         "op"

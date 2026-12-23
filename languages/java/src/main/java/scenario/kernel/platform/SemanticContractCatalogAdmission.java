@@ -141,11 +141,15 @@ public final class SemanticContractCatalogAdmission {
         return schema;
     }
 
+    // seen holds the references already followed for this value, each with the
+    // document that states it, so a schema that refers to itself without moving to
+    // a nested value ends. A nested value (a member, an item, a contained item, an
+    // additional member) starts with none.
     private static boolean matchesSchema(
         Map<String, Object> schema,
         Object value,
         Map<String, Object> root,
-        Set<String> seen,
+        Set<VisitedReference> seen,
         Map<String, Map<String, Object>> documents
     ) {
         Map<String, Object> resolvedRoot = root == null ? schema : root;
@@ -160,10 +164,11 @@ public final class SemanticContractCatalogAdmission {
             throw new UnsupportedSchemaMechanicsException(
                 "MISSING_SDA_PLATFORM_CAPABILITY: unsupported schema mechanics " + unsupported);
         }
-        if (schema.get("$ref") instanceof String reference && !seen.contains(reference)) {
+        if (schema.get("$ref") instanceof String reference
+            && !seen.contains(new VisitedReference(resolvedRoot, reference))) {
             ResolvedSchema target = resolveReference(reference, resolvedRoot, documents);
-            Set<String> nextSeen = new HashSet<>(seen);
-            nextSeen.add(reference);
+            Set<VisitedReference> nextSeen = new HashSet<>(seen);
+            nextSeen.add(new VisitedReference(resolvedRoot, reference));
             if (!matchesSchema(target.schema(), value, target.root(), nextSeen, documents)) return false;
         }
         if (schema.containsKey("const") && !jsonEquals(value, schema.get("const"))) return false;
@@ -237,7 +242,7 @@ public final class SemanticContractCatalogAdmission {
             if (schema.containsKey("pattern")) {
                 Object pattern = schema.get("pattern");
                 if (!(pattern instanceof String patternText)) return false;
-                if (!Pattern.compile(patternText).matcher(text).find()) return false;
+                if (!compilePattern(patternText).matcher(text).find()) return false;
             }
         }
         if (isNumeric(value)) {
@@ -269,13 +274,13 @@ public final class SemanticContractCatalogAdmission {
             }
             if (schema.get("items") instanceof Map<?, ?> itemSchema) {
                 for (Object item : array) {
-                    if (!matchesSchema(cast(itemSchema), item, resolvedRoot, seen, documents)) return false;
+                    if (!matchesSchema(cast(itemSchema), item, resolvedRoot, Set.of(), documents)) return false;
                 }
             }
             if (schema.get("contains") instanceof Map<?, ?> containsSchema) {
                 boolean found = false;
                 for (Object item : array) {
-                    if (matchesSchema(cast(containsSchema), item, resolvedRoot, seen, documents)) {
+                    if (matchesSchema(cast(containsSchema), item, resolvedRoot, Set.of(), documents)) {
                         found = true;
                         break;
                     }
@@ -311,7 +316,7 @@ public final class SemanticContractCatalogAdmission {
             }
             for (Map.Entry<?, ?> property : propertyMap.entrySet()) {
                 if (object.containsKey(property.getKey()) && property.getValue() instanceof Map<?, ?> child
-                    && !matchesSchema(cast(child), object.get(property.getKey()), resolvedRoot, seen, documents)) {
+                    && !matchesSchema(cast(child), object.get(property.getKey()), resolvedRoot, Set.of(), documents)) {
                     return false;
                 }
             }
@@ -320,13 +325,35 @@ public final class SemanticContractCatalogAdmission {
             if (additional instanceof Map<?, ?> additionalSchema) {
                 for (Map.Entry<?, ?> member : object.entrySet()) {
                     if (!propertyMap.containsKey(member.getKey())
-                        && !matchesSchema(cast(additionalSchema), member.getValue(), resolvedRoot, seen, documents)) {
+                        && !matchesSchema(cast(additionalSchema), member.getValue(), resolvedRoot, Set.of(), documents)) {
                         return false;
                     }
                 }
             }
         }
         return true;
+    }
+
+    /**
+     * A declared pattern is ECMAScript: outside an escape and a character class,
+     * {@code $} is the end of the text, where java's also stands before a final
+     * line terminator.
+     */
+    private static Pattern compilePattern(String declared) {
+        StringBuilder translated = new StringBuilder(declared.length() + 2);
+        boolean inClass = false;
+        for (int index = 0; index < declared.length(); index++) {
+            char character = declared.charAt(index);
+            if (character == '\\' && index + 1 < declared.length()) {
+                translated.append(character).append(declared.charAt(++index));
+                continue;
+            }
+            if (character == '[') inClass = true;
+            else if (character == ']') inClass = false;
+            if (character == '$' && !inClass) translated.append("\\z");
+            else translated.append(character);
+        }
+        return Pattern.compile(translated.toString());
     }
 
     private static ResolvedSchema resolveReference(
@@ -505,6 +532,20 @@ public final class SemanticContractCatalogAdmission {
     @SuppressWarnings("unchecked")
     private static Map<String, Object> cast(Object value) {
         return (Map<String, Object>) value;
+    }
+
+    /** A reference and the document that states it, which is the same document only by identity. */
+    private record VisitedReference(Map<String, Object> document, String reference) {
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof VisitedReference visited
+                && document == visited.document && reference.equals(visited.reference);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * System.identityHashCode(document) + reference.hashCode();
+        }
     }
 
     private record ResolvedSchema(Map<String, Object> schema, Map<String, Object> root) {}

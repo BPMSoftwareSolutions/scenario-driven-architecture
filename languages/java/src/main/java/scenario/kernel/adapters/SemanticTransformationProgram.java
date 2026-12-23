@@ -1,5 +1,6 @@
 package scenario.kernel.adapters;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -12,7 +13,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Pattern;
+import scenario.kernel.platform.SemanticContractCatalogAdmission;
 
 /**
  * Closed, bounded, pure execution of existing transformation authority. The
@@ -26,7 +27,7 @@ public final class SemanticTransformationProgram {
         "includes", "lookup", "format", "join", "try-parse-json", "call",
         "refuse", "matches", "type", "length", "unique", "object-entries",
         "object-from-entries", "json-canonical", "map", "filter", "find", "some", "every",
-        "document-select");
+        "document-select", "merge");
     private static final Map<String, Integer> CEILINGS = Map.of(
         "steps", 200000,
         "depth", 64,
@@ -36,8 +37,8 @@ public final class SemanticTransformationProgram {
     private static final List<String> OPERATION_FIELDS = List.of(
         "required", "optional", "expressions", "maps", "lists", "strings", "booleans");
     private static final BigDecimal SAFE_INTEGER = new BigDecimal("9007199254740991");
-    private static final Pattern ADMITTED_PATTERN = Pattern.compile(
-        "^\\^\\[(?:[A-Za-z0-9]|A-Z|a-z|0-9)+\\]\\[(?:[A-Za-z0-9]|A-Z|a-z|0-9)+\\]\\*\\$$");
+    private static final String CONTRACTS = "kernel/schemas/";
+    private static volatile SemanticContractCatalogAdmission programContract;
 
     private final Map<String, Map<String, Object>> expressions = new LinkedHashMap<>();
     private final Map<String, List<String>> documentInputs = new LinkedHashMap<>();
@@ -51,6 +52,39 @@ public final class SemanticTransformationProgram {
         return new SemanticTransformationProgram(
             JsonDocuments.parse(new String(authority, StandardCharsets.UTF_8)),
             JsonDocuments.parse(new String(profile, StandardCharsets.UTF_8)));
+    }
+
+    /**
+     * The program contract, admitted by the kernel's own contract admission: its
+     * outer shape and its expressions are two contracts because each refuses with
+     * its own code.
+     */
+    private static SemanticContractCatalogAdmission programContract() {
+        SemanticContractCatalogAdmission current = programContract;
+        if (current == null) {
+            synchronized (SemanticTransformationProgram.class) {
+                current = programContract;
+                if (current == null) {
+                    Map<?, ?> authority = contract("semantic-transformation-authority.schema.json");
+                    Object identity = authority.get("$id");
+                    current = new SemanticContractCatalogAdmission(Map.of("contracts", Map.of(
+                        "primitives", Map.of("schema", contract("semantic-primitives.schema.json")),
+                        "authority", Map.of("schema", authority),
+                        "envelope", Map.of("schema", Map.of("$ref", identity + "#/$defs/programEnvelope")),
+                        "expression", Map.of("schema", Map.of("$ref", identity + "#/$defs/programExpression")))));
+                    programContract = current;
+                }
+            }
+        }
+        return current;
+    }
+
+    private static Map<?, ?> contract(String name) {
+        try {
+            return (Map<?, ?>) JsonDocuments.read(KernelRoot.locate().resolve(CONTRACTS + name));
+        } catch (IOException error) {
+            throw new IllegalStateException("KERNEL_SCHEMA_NOT_FOUND:" + CONTRACTS + name, error);
+        }
     }
 
     private static String digest(byte[] bytes) {
@@ -96,36 +130,18 @@ public final class SemanticTransformationProgram {
             }
         }
         inspectValue(authority);
-        if (!exact(authority, List.of("authorityType", "transformations"), List.of())
-            || !"semantic-transformation-authority.v1".equals(authority.get("authorityType"))
-            || !(authority.get("transformations") instanceof List<?> definitions)
-            || definitions.isEmpty()) {
-            throw refusal("SEJ_AUTHORITY_REJECTED");
-        }
+        if (!programContract().admits("envelope", authority)) throw refusal("SEJ_AUTHORITY_REJECTED");
         Map<String, List<String>> graph = new LinkedHashMap<>();
-        for (Object entry : definitions) {
-            if (!(entry instanceof Map<?, ?> definition)
-                || !exact(definition, List.of("id", "expression"), List.of("documentInputs"))
-                || !(definition.get("id") instanceof String id) || id.isEmpty()
-                || expressions.containsKey(id)
-                || !(definition.get("expression") instanceof Map)) {
-                throw refusal("SEJ_AUTHORITY_REJECTED");
-            }
-            List<String> names = new ArrayList<>();
-            if (definition.containsKey("documentInputs")) {
-                if (!(definition.get("documentInputs") instanceof List<?> declared)) {
-                    throw refusal("SEJ_AUTHORITY_REJECTED");
-                }
-                for (Object name : declared) {
-                    if (!(name instanceof String text) || text.isEmpty() || names.contains(text)) {
-                        throw refusal("SEJ_AUTHORITY_REJECTED");
-                    }
-                    names.add(text);
-                }
-            }
-            documentInputs.put(id, names);
+        for (Object entry : (List<?>) authority.get("transformations")) {
+            Map<String, Object> definition = (Map<String, Object>) entry;
+            String id = (String) definition.get("id");
+            if (expressions.containsKey(id)) throw refusal("SEJ_AUTHORITY_REJECTED");
+            documentInputs.put(id, asStrings(definition.get("documentInputs")));
             expressions.put(id, (Map<String, Object>) definition.get("expression"));
             graph.put(id, new ArrayList<>());
+        }
+        for (Map<String, Object> expression : expressions.values()) {
+            if (!programContract().admits("expression", expression)) throw refusal("SEJ_EXPRESSION_REJECTED");
         }
         int[] nodes = {0};
         for (Map.Entry<String, Map<String, Object>> definition : expressions.entrySet()) {
@@ -137,6 +153,8 @@ public final class SemanticTransformationProgram {
         for (String id : graph.keySet()) visit(id, graph, visited, active, heights, 0);
     }
 
+    // The contract has judged every operand. What is left is what it cannot
+    // state: the profile's operators, the limits and the references.
     private void admit(
         Object node,
         Map<?, ?> operations,
@@ -146,47 +164,22 @@ public final class SemanticTransformationProgram {
     ) {
         nodes[0]++;
         if (nodes[0] > limits.get("nodes") || depth > limits.get("depth")) throw refusal("SEJ_LIMIT_EXCEEDED");
-        if (!(node instanceof Map<?, ?> expression) || !(expression.get("op") instanceof String operation)
-            || !(operations.get(operation) instanceof Map<?, ?> spec)
-            || !exact(expression, prepend("op", spec.get("required")), asStrings(spec.get("optional")))) {
-            throw refusal("SEJ_EXPRESSION_REJECTED");
-        }
-        for (String key : asStrings(spec.get("strings"))) {
-            if (expression.containsKey(key) && !(expression.get(key) instanceof String)) {
-                throw refusal("SEJ_EXPRESSION_REJECTED");
-            }
-        }
-        for (String key : asStrings(spec.get("booleans"))) {
-            if (expression.containsKey(key) && !(expression.get(key) instanceof Boolean)) {
-                throw refusal("SEJ_EXPRESSION_REJECTED");
-            }
-        }
+        Map<?, ?> expression = (Map<?, ?>) node;
+        Object operation = expression.get("op");
+        if (!(operations.get(operation) instanceof Map<?, ?> spec)) throw refusal("SEJ_EXPRESSION_REJECTED");
         for (String key : asStrings(spec.get("expressions"))) {
             admit(expression.get(key), operations, references, nodes, depth + 1);
         }
         for (String key : asStrings(spec.get("maps"))) {
-            if (!(expression.get(key) instanceof Map<?, ?> fields)) throw refusal("SEJ_EXPRESSION_REJECTED");
-            for (Object child : fields.values()) admit(child, operations, references, nodes, depth + 1);
+            for (Object child : ((Map<?, ?>) expression.get(key)).values()) admit(child, operations, references, nodes, depth + 1);
         }
         for (String key : asStrings(spec.get("lists"))) {
-            if (!(expression.get(key) instanceof List<?> children)) throw refusal("SEJ_EXPRESSION_REJECTED");
-            for (Object child : children) admit(child, operations, references, nodes, depth + 1);
+            for (Object child : (List<?>) expression.get(key)) admit(child, operations, references, nodes, depth + 1);
         }
-        if ("call".equals(operation)) {
-            if (!(expression.get("target") instanceof String target)) throw refusal("SEJ_EXPRESSION_REJECTED");
-            references.add(target);
-        }
-        if ("document-select".equals(operation)) {
-            if (!(expression.get("document") instanceof String document)) throw refusal("SEJ_EXPRESSION_REJECTED");
-            boolean declared = false;
-            for (List<String> names : documentInputs.values()) declared = declared || names.contains(document);
-            if (!declared) throw refusal("SEJ_REFERENCE_REJECTED");
-        }
-        if ("matches".equals(operation)) {
-            if (!(expression.get("pattern") instanceof String pattern)) throw refusal("SEJ_EXPRESSION_REJECTED");
-            if (pattern.length() > 128 || !ADMITTED_PATTERN.matcher(pattern).matches()) {
-                throw refusal("SEJ_EXPRESSION_REJECTED");
-            }
+        if ("call".equals(operation)) references.add((String) expression.get("target"));
+        if ("document-select".equals(operation)
+            && documentInputs.values().stream().noneMatch(names -> names.contains(expression.get("document")))) {
+            throw refusal("SEJ_REFERENCE_REJECTED");
         }
         if ("literal".equals(operation)) inspectValue(expression.get("value"));
     }
@@ -315,13 +308,6 @@ public final class SemanticTransformationProgram {
         if (value instanceof List<?> list) {
             for (Object item : list) if (item instanceof String text) result.add(text);
         }
-        return result;
-    }
-
-    private static List<String> prepend(String first, Object required) {
-        List<String> result = new ArrayList<>();
-        result.add(first);
-        result.addAll(asStrings(required));
         return result;
     }
 

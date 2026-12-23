@@ -72,13 +72,20 @@ public sealed class SemanticContractCatalogAdmission : IDisposable
         _validator = new JsonSchemaContractValidator(_registry);
     }
 
-    public async ValueTask<bool> AdmitsAsync(string contractId, JsonNode? value, CancellationToken cancellationToken = default)
+    public ValueTask<bool> AdmitsAsync(string contractId, JsonNode? value, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return ValueTask.FromResult(Admits(contractId, JsonSerializer.SerializeToElement(value), cancellationToken));
+    }
+
+    /// <summary>The same admission for a synchronous caller; it never waits.</summary>
+    public bool Admits(string contractId, JsonElement value, CancellationToken cancellationToken = default)
     {
         if (!_contractIds.Contains(contractId))
             throw new InvalidOperationException($"MISSING_SDA_PLATFORM_CAPABILITY: schema '{contractId}' is unavailable.");
         try
         {
-            await _validator.AdmitAsync(new ContractReference(contractId), value, cancellationToken).ConfigureAwait(false);
+            _validator.Admit(new ContractReference(contractId), value, cancellationToken);
             return true;
         }
         catch (ContractAdmissionException)

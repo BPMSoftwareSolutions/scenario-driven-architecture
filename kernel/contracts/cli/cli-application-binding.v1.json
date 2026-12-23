@@ -17,11 +17,11 @@
   "commandOperationsAuthorityId": "sda-kernel-command-operations.v1",
   "commandPipelineAuthority": {
     "ref": "kernel/semantic-authority/consumer/command-pipeline.sej.v1.json",
-    "digest": "sha256:1e66d96c38a5611be94d10f2c690d6869707bf59367fb1b3ed6903da98b02028"
+    "digest": "sha256:b1a5e8ca7108c9d85f0ace7676825f13d0a773d8ec278cfa6b2ab44f21cd0324"
   },
   "commandBindingAuthority": {
     "ref": "kernel/semantic-authority/consumer/command-binding.sej.v1.json",
-    "digest": "sha256:78f74bf41322eeb21febd88dead9e29d0e81001b9dcdfd873fc386d9c53ef566"
+    "digest": "sha256:f5cb0c76c87fd17ada10da3488cdf3404373903849b2b24d1a2f492928f4893d"
   },
   "providers": [
     { "role": "schema-admission", "mechanicId": "evaluate-bounded-schema" },

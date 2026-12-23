@@ -95,6 +95,7 @@ METADATA_FILES = {
 PYTHON_KERNEL_INPUTS = (
     ("languages/python/src/scenario_kernel", "languages/python/src/scenario_kernel"),
     ("kernel/semantic-authority", "kernel/semantic-authority"),
+    ("kernel/schemas", "kernel/schemas"),
 )
 
 # The declared runtime dependencies per languages/python/pyproject.toml. The
@@ -315,6 +316,7 @@ def _dirty(source_root: Path) -> str | None:
     scope = [
         "languages/python/src/scenario_kernel",
         "kernel/semantic-authority",
+        "kernel/schemas",
     ]
     return _git(source_root, ["status", "--porcelain", "--", *scope, ":(exclude)languages/python/src/scenario_kernel/kernel/install"])
 

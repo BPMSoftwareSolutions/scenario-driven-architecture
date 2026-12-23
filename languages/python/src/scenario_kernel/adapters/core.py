@@ -13,6 +13,7 @@ import os
 import re
 import tempfile
 from collections.abc import Callable, Mapping
+from functools import lru_cache
 from pathlib import Path
 from typing import TextIO
 
@@ -95,13 +96,39 @@ def _resolve_schema_reference(
     return target, document
 
 
+@lru_cache(maxsize=1024)
+def _schema_pattern(pattern: str) -> re.Pattern[str]:
+    """The declared ECMAScript pattern: its ``$`` is the end of the text, where
+    Python's also matches before a final line feed."""
+
+    translated: list[str] = []
+    escaped = in_class = False
+    for character in pattern:
+        if escaped:
+            escaped = False
+        elif character == "\\":
+            escaped = True
+        elif in_class:
+            in_class = character != "]"
+        elif character == "[":
+            in_class = True
+        elif character == "$":
+            character = r"\Z"
+        translated.append(character)
+    return re.compile("".join(translated))
+
+
 def _matches_schema(
     schema: Mapping[str, object],
     value: object,
     root: Mapping[str, object] | None = None,
-    seen: frozenset[str] = frozenset(),
+    seen: frozenset[tuple[int, str]] = frozenset(),
     documents: Mapping[str, Mapping[str, object]] | None = None,
 ) -> bool:
+    # ``seen`` holds the references already followed for this same value, each
+    # with the document that states it: the same text in another document is
+    # another reference. A nested value is judged with none, so a recursive
+    # contract holds at every depth.
     resolved_root = schema if root is None else root
     unsupported = set(schema) - _SUPPORTED_SCHEMA_KEYWORDS
     if unsupported:
@@ -109,9 +136,10 @@ def _matches_schema(
             f"MISSING_SDA_PLATFORM_CAPABILITY: unsupported schema mechanics {sorted(unsupported)}"
         )
     reference = schema.get("$ref")
-    if isinstance(reference, str) and reference not in seen:
+    if isinstance(reference, str) and (id(resolved_root), reference) not in seen:
         target, target_root = _resolve_schema_reference(reference, resolved_root, documents)
-        if not _matches_schema(target, value, target_root, seen | {reference}, documents):
+        followed = seen | {(id(resolved_root), reference)}
+        if not _matches_schema(target, value, target_root, followed, documents):
             return False
     if "const" in schema and value != schema["const"]:
         return False
@@ -176,7 +204,7 @@ def _matches_schema(
             return False
     if isinstance(value, str) and "pattern" in schema:
         pattern = schema["pattern"]
-        if not isinstance(pattern, str) or re.search(pattern, value) is None:
+        if not isinstance(pattern, str) or _schema_pattern(pattern).search(value) is None:
             return False
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         if "minimum" in schema:
@@ -204,12 +232,12 @@ def _matches_schema(
             return False
         item_schema = schema.get("items")
         if isinstance(item_schema, dict) and not all(
-            _matches_schema(item_schema, item, resolved_root, seen, documents) for item in value
+            _matches_schema(item_schema, item, resolved_root, documents=documents) for item in value
         ):
             return False
         contains_schema = schema.get("contains")
         if isinstance(contains_schema, dict) and not any(
-            _matches_schema(contains_schema, item, resolved_root, seen, documents) for item in value
+            _matches_schema(contains_schema, item, resolved_root, documents=documents) for item in value
         ):
             return False
     if isinstance(value, dict):
@@ -228,13 +256,13 @@ def _matches_schema(
             return False
         for key, child_schema in properties.items():
             if key in value and isinstance(child_schema, dict) and not _matches_schema(
-                child_schema, value[key], resolved_root, seen, documents
+                child_schema, value[key], resolved_root, documents=documents
             ):
                 return False
         # An undeclared member is admitted only against the declared schema for
         # additional members.
         if isinstance(additional, dict) and any(
-            key not in properties and not _matches_schema(additional, item, resolved_root, seen, documents)
+            key not in properties and not _matches_schema(additional, item, resolved_root, documents=documents)
             for key, item in value.items()
         ):
             return False

@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ScenarioKernel.Adapters.Schema;
 
 namespace ScenarioKernel.Adapters.Consumer;
 
@@ -9,7 +10,7 @@ namespace ScenarioKernel.Adapters.Consumer;
 public sealed class SemanticTransformationProgram
 {
     private static readonly HashSet<string> Supported = new(("literal path object array let if equals structural-equals greater-than add subtract multiply divide modulo includes lookup " +
-        "format join try-parse-json call refuse matches type length unique object-entries object-from-entries json-canonical map filter find some every document-select").Split(' '));
+        "format join try-parse-json call refuse matches type length unique object-entries object-from-entries json-canonical map filter find some every document-select merge").Split(' '));
     private static readonly Dictionary<string, int> Ceilings = new() { ["steps"] = 200000, ["depth"] = 64, ["nodes"] = 20000, ["stringLength"] = 262144, ["documentBytes"] = 16777216 };
     private readonly Dictionary<string, JsonObject> _expressions = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string[]> _documentInputs = new(StringComparer.Ordinal);
@@ -20,6 +21,36 @@ public sealed class SemanticTransformationProgram
     private static bool Exact(JsonNode? value, IEnumerable<string> required, IEnumerable<string>? optional = null) =>
         value is JsonObject obj && required.All(obj.ContainsKey) && obj.All(field => required.Concat(optional ?? []).Contains(field.Key));
     private static IEnumerable<string> Names(JsonObject spec, string key) => (spec[key] as JsonArray ?? []).Select(node => node!.GetValue<string>());
+
+    // The program contract, admitted by the kernel's own contract admission: its
+    // outer shape and its expressions are two contracts because each refuses
+    // with its own code. Read once per process, by the first program loaded.
+    private const string EnvelopeContract = "envelope", ExpressionContract = "expression";
+    private static readonly Lazy<SemanticContractCatalogAdmission> ProgramContract = new(() =>
+    {
+        static JsonNode Read(string name)
+        {
+            using var stream = typeof(SemanticTransformationProgram).Assembly.GetManifestResourceStream(name)
+                ?? throw new InvalidOperationException($"SEJ_CONTRACT_RESOURCE_MISSING: '{name}'");
+            return JsonNode.Parse(stream)!;
+        }
+        var authority = Read("Sej.Contract.Authority");
+        JsonObject Definition(string name) =>
+            new() { ["schema"] = new JsonObject { ["$ref"] = $"{ScalarText(authority["$id"])}#/$defs/{name}" } };
+        return new(new JsonObject
+        {
+            ["contracts"] = new JsonObject
+            {
+                [EnvelopeContract] = Definition("programEnvelope"),
+                [ExpressionContract] = Definition("programExpression"),
+                ["authority"] = new JsonObject { ["schema"] = authority },
+                ["primitives"] = new JsonObject { ["schema"] = Read("Sej.Contract.Primitives") }
+            }
+        });
+    });
+    // Inspect has already bounded the nesting by the profile's limit, whose
+    // ceiling is the serializer's own default; the contract must not stop first.
+    private static readonly JsonSerializerOptions ContractValue = new() { MaxDepth = Ceilings["depth"] * 2 };
 
     public static SemanticTransformationProgram Load(byte[] authority, byte[] profile, JsonObject bundle)
     {
@@ -51,48 +82,34 @@ public sealed class SemanticTransformationProgram
                 throw Refuse("SEJ_PROFILE_REJECTED");
         }
         Inspect(authority);
-        if (!Exact(authority, ["authorityType", "transformations"]) || ScalarText(authority["authorityType"]) != "semantic-transformation-authority.v1"
-            || authority["transformations"] is not JsonArray definitions || definitions.Count == 0)
-            throw Refuse("SEJ_AUTHORITY_REJECTED");
+        var program = JsonSerializer.SerializeToElement(authority, ContractValue);
+        if (!ProgramContract.Value.Admits(EnvelopeContract, program)) throw Refuse("SEJ_AUTHORITY_REJECTED");
         var graph = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        foreach (var entry in definitions)
+        foreach (var entry in authority["transformations"]!.AsArray())
         {
-            if (!Exact(entry, ["id", "expression"], ["documentInputs"]) || ScalarText(entry!["id"]) is not { Length: > 0 } id || _expressions.ContainsKey(id)
-                || entry["expression"] is not JsonObject expression) throw Refuse("SEJ_AUTHORITY_REJECTED");
-            if (entry.AsObject().ContainsKey("documentInputs") && (entry["documentInputs"] is not JsonArray names
-                || names.Any(name => ScalarText(name) is not { Length: > 0 }) || names.Select(ScalarText).Distinct(StringComparer.Ordinal).Count() != names.Count))
-                throw Refuse("SEJ_AUTHORITY_REJECTED");
+            var id = ScalarText(entry!["id"])!;
+            if (!_expressions.TryAdd(id, entry["expression"]!.AsObject())) throw Refuse("SEJ_AUTHORITY_REJECTED");
             _documentInputs[id] = (entry["documentInputs"] as JsonArray ?? []).Select(name => ScalarText(name)!).ToArray();
-            _expressions[id] = expression; graph[id] = [];
+            graph[id] = [];
         }
+        foreach (var entry in program.GetProperty("transformations").EnumerateArray())
+            if (!ProgramContract.Value.Admits(ExpressionContract, entry.GetProperty("expression"))) throw Refuse("SEJ_EXPRESSION_REJECTED");
+        // The contract has judged every operand. What is left is what it cannot
+        // state: the profile's operators, the limits and the references.
         var nodes = 0;
         void Admit(JsonNode? node, List<string> references, int depth = 0)
         {
             if (++nodes > Limits["nodes"] || depth > Limits["depth"]) throw Refuse("SEJ_LIMIT_EXCEEDED");
-            if (node is not JsonObject expression || ScalarText(expression["op"]) is not { } op || operations[op] is not JsonObject spec
-                || !Exact(expression, new[] { "op" }.Concat(Names(spec, "required")), Names(spec, "optional")))
+            if (node is not JsonObject expression || ScalarText(expression["op"]) is not { } op || operations[op] is not JsonObject spec)
                 throw Refuse("SEJ_EXPRESSION_REJECTED");
-            foreach (var key in Names(spec, "strings"))
-                if (expression.ContainsKey(key) && ScalarText(expression[key]) is null) throw Refuse("SEJ_EXPRESSION_REJECTED");
-            foreach (var key in Names(spec, "booleans"))
-                if (expression.ContainsKey(key) && (expression[key] is not JsonValue scalar || !scalar.TryGetValue<bool>(out _))) throw Refuse("SEJ_EXPRESSION_REJECTED");
             foreach (var key in Names(spec, "expressions")) Admit(expression[key], references, depth + 1);
             foreach (var key in Names(spec, "maps"))
-            {
-                if (expression[key] is not JsonObject map) throw Refuse("SEJ_EXPRESSION_REJECTED");
-                foreach (var field in map) Admit(field.Value, references, depth + 1);
-            }
+                foreach (var field in expression[key]!.AsObject()) Admit(field.Value, references, depth + 1);
             foreach (var key in Names(spec, "lists"))
-            {
-                if (expression[key] is not JsonArray list) throw Refuse("SEJ_EXPRESSION_REJECTED");
-                foreach (var child in list) Admit(child, references, depth + 1);
-            }
+                foreach (var child in expression[key]!.AsArray()) Admit(child, references, depth + 1);
             if (op == "call") references.Add(ScalarText(expression["target"])!);
             if (op == "document-select" && !_documentInputs.Values.Any(names => names.Contains(ScalarText(expression["document"]))))
                 throw Refuse("SEJ_REFERENCE_REJECTED");
-            if (op == "matches" && (ScalarText(expression["pattern"])!.Length > 128 || !System.Text.RegularExpressions.Regex.IsMatch(
-                ScalarText(expression["pattern"])!, @"\A\^\[(?:[A-Za-z0-9]|A-Z|a-z|0-9)+\]\[(?:[A-Za-z0-9]|A-Z|a-z|0-9)+\]\*\$\z")))
-                throw Refuse("SEJ_EXPRESSION_REJECTED");
             if (op == "literal") Inspect(expression["value"]);
         }
         foreach (var (id, expression) in _expressions) Admit(expression, graph[id]);

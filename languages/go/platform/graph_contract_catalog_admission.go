@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"reflect"
 	"regexp"
 	"sort"
 	"strconv"
@@ -101,7 +102,7 @@ func (a *SemanticContractCatalogAdmission) Admits(contractID string, value any) 
 	if !present {
 		return false, fmt.Errorf("MISSING_SDA_PLATFORM_CAPABILITY: schema '%s' is unavailable.", contractID)
 	}
-	admitted, err := a.matchesSchema(schema, contractNormalize(value), schema, map[string]bool{})
+	admitted, err := a.matchesSchema(schema, contractNormalize(value), schema, nil)
 	if err != nil {
 		if errors.Is(err, errUnsupportedSchemaMechanic) {
 			return false, nil
@@ -111,7 +112,17 @@ func (a *SemanticContractCatalogAdmission) Admits(contractID string, value any) 
 	return admitted, nil
 }
 
-func (a *SemanticContractCatalogAdmission) matchesSchema(schema any, value any, root any, seen map[string]bool) (bool, error) {
+// contractReference is a reference as one document states it: the same text in
+// two documents is two references.
+type contractReference struct {
+	document uintptr
+	text     string
+}
+
+// matchesSchema judges one value. seen holds the references already followed for
+// this same value, so a contract that refers to itself ends; a nested value is
+// another value and starts with none.
+func (a *SemanticContractCatalogAdmission) matchesSchema(schema any, value any, root any, seen map[contractReference]bool) (bool, error) {
 	fields, ok := schema.(map[string]any)
 	if !ok {
 		return false, errUnsupportedSchemaMechanic
@@ -121,12 +132,14 @@ func (a *SemanticContractCatalogAdmission) matchesSchema(schema any, value any, 
 			return false, errUnsupportedSchemaMechanic
 		}
 	}
-	if reference, ok := fields["$ref"].(string); ok && !seen[reference] {
+	reference, referring := fields["$ref"].(string)
+	visit := contractReference{document: reflect.ValueOf(root).Pointer(), text: reference}
+	if referring && !seen[visit] {
 		target, targetRoot, err := a.resolveSchemaReference(reference, root)
 		if err != nil {
 			return false, err
 		}
-		nextSeen := map[string]bool{reference: true}
+		nextSeen := map[contractReference]bool{visit: true}
 		for key := range seen {
 			nextSeen[key] = true
 		}
@@ -328,7 +341,7 @@ func (a *SemanticContractCatalogAdmission) matchesSchema(schema any, value any, 
 		}
 		if itemSchema, ok := fields["items"].(map[string]any); ok {
 			for _, item := range items {
-				matched, err := a.matchesSchema(itemSchema, item, root, seen)
+				matched, err := a.matchesSchema(itemSchema, item, root, nil)
 				if err != nil {
 					return false, err
 				}
@@ -340,7 +353,7 @@ func (a *SemanticContractCatalogAdmission) matchesSchema(schema any, value any, 
 		if containsSchema, ok := fields["contains"].(map[string]any); ok {
 			found := false
 			for _, item := range items {
-				matched, err := a.matchesSchema(containsSchema, item, root, seen)
+				matched, err := a.matchesSchema(containsSchema, item, root, nil)
 				if err != nil {
 					return false, err
 				}
@@ -381,6 +394,20 @@ func (a *SemanticContractCatalogAdmission) matchesSchema(schema any, value any, 
 				}
 			}
 		}
+		if additional, ok := fields["additionalProperties"].(map[string]any); ok {
+			for key, candidate := range object {
+				if _, found := properties[key]; found {
+					continue
+				}
+				matched, err := a.matchesSchema(additional, candidate, root, nil)
+				if err != nil {
+					return false, err
+				}
+				if !matched {
+					return false, nil
+				}
+			}
+		}
 		for key, childSchema := range properties {
 			candidate, found := object[key]
 			if !found {
@@ -390,7 +417,7 @@ func (a *SemanticContractCatalogAdmission) matchesSchema(schema any, value any, 
 			if !ok {
 				continue
 			}
-			matched, err := a.matchesSchema(child, candidate, root, seen)
+			matched, err := a.matchesSchema(child, candidate, root, nil)
 			if err != nil {
 				return false, err
 			}

@@ -236,7 +236,7 @@ public static class KernelInstaller
             ?? FindSourceRoot());
         if (!File.Exists(Path.Combine(sourceRoot, KernelProject.Replace('/', Path.DirectorySeparatorChar))))
             throw new KernelInstallException("KERNEL_SOURCE_NOT_FOUND", $"No {KernelProject} under {sourceRoot}.");
-        var dirtyScope = new[] { "languages/csharp", MechanicAuthorityRoot };        var dirty = Git(sourceRoot, ["status", "--porcelain", "--", ":(exclude)languages/csharp/src/ScenarioKernel/Install", .. dirtyScope]);
+        var dirtyScope = new[] { "languages/csharp", MechanicAuthorityRoot, "kernel/schemas" };        var dirty = Git(sourceRoot, ["status", "--porcelain", "--", ":(exclude)languages/csharp/src/ScenarioKernel/Install", .. dirtyScope]);
         if (dirty is null)
             throw new KernelInstallException("KERNEL_SOURCE_NOT_A_REPOSITORY", $"{sourceRoot} is not a git checkout.");
         var allowDirty = options["allowDirty"]?.GetValue<bool>() == true;

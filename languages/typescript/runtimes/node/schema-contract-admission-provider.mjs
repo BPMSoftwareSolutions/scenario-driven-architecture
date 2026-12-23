@@ -66,7 +66,9 @@ function withPlatformSemanticValue(contractAuthorities) {
   };
 }
 
-function compileContractValidators(contractAuthorities) {
+// A caller whose contracts ship with the kernel may skip the meta-schema check:
+// the authority suite holds every shipped schema to it.
+function compileContractValidators(contractAuthorities, { validateSchema = true } = {}) {
   const contracts = contractAuthorities?.contracts;
   if (contracts === null || typeof contracts !== "object" || Array.isArray(contracts))
     throw new Error("MISSING_SDA_PLATFORM_CAPABILITY: contract schema authority is absent.");
@@ -78,7 +80,7 @@ function compileContractValidators(contractAuthorities) {
   }
   contractAuthorities = withPlatformSemanticValue(contractAuthorities);
   // Formats are annotations, as in every kernel's admission.
-  const ajv = new Ajv2020({ allErrors: true, strict: false, validateFormats: false, code: { regExp: createStackSafeSchemaRegExp } });
+  const ajv = new Ajv2020({ allErrors: true, strict: false, validateFormats: false, validateSchema, code: { regExp: createStackSafeSchemaRegExp } });
   const registered = new Set();
   for (const [contractId, entry] of Object.entries(contractAuthorities.contracts)) {
     const observedDigest = crypto.createHash("sha256").update(JSON.stringify(entry.schema)).digest("hex");
@@ -143,8 +145,8 @@ export function createSchemaAdmission(contractAuthorities) {
   };
 }
 
-export function createSynchronousSchemaAdmission(contractAuthorities) {
-  const { validators } = compileContractValidators(contractAuthorities);
+export function createSynchronousSchemaAdmission(contractAuthorities, options) {
+  const { validators } = compileContractValidators(contractAuthorities, options);
   return {
     admits(contractId, value) {
       const validator = validators[contractId];

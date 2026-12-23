@@ -6,39 +6,36 @@
       "expression": {
         "op": "let",
         "bindings": {
-          "raw": {
+          "request": {
             "op": "path",
-            "from": "request",
-            "path": "input"
+            "from": "input",
+            "path": "request"
           },
-          "requestedType": {
+          "mapping": {
             "op": "path",
-            "from": "request",
-            "path": "inputType"
-          },
-          "declaredType": {
-            "op": "path",
-            "from": "mapping",
-            "path": "type"
-          },
-          "resolvedType": {
-            "op": "if",
-            "when": {
-              "op": "structural-equals",
-              "left": {
-                "op": "type",
-                "value": {
-                  "op": "path",
-                  "from": "requestedType",
-                  "path": ""
-                }
-              },
-              "right": {
-                "op": "literal",
-                "value": "null"
-              }
+            "from": "input",
+            "path": "mapping"
+          }
+        },
+        "value": {
+          "op": "let",
+          "bindings": {
+            "raw": {
+              "op": "path",
+              "from": "request",
+              "path": "input"
             },
-            "then": {
+            "requestedType": {
+              "op": "path",
+              "from": "request",
+              "path": "inputType"
+            },
+            "declaredType": {
+              "op": "path",
+              "from": "mapping",
+              "path": "type"
+            },
+            "resolvedType": {
               "op": "if",
               "when": {
                 "op": "structural-equals",
@@ -46,7 +43,7 @@
                   "op": "type",
                   "value": {
                     "op": "path",
-                    "from": "declaredType",
+                    "from": "requestedType",
                     "path": ""
                   }
                 },
@@ -56,46 +53,152 @@
                 }
               },
               "then": {
-                "op": "literal",
-                "value": "json"
+                "op": "if",
+                "when": {
+                  "op": "structural-equals",
+                  "left": {
+                    "op": "type",
+                    "value": {
+                      "op": "path",
+                      "from": "declaredType",
+                      "path": ""
+                    }
+                  },
+                  "right": {
+                    "op": "literal",
+                    "value": "null"
+                  }
+                },
+                "then": {
+                  "op": "literal",
+                  "value": "json"
+                },
+                "else": {
+                  "op": "path",
+                  "from": "declaredType",
+                  "path": ""
+                }
               },
               "else": {
                 "op": "path",
-                "from": "declaredType",
+                "from": "requestedType",
                 "path": ""
               }
             },
-            "else": {
+            "mappingPath": {
               "op": "path",
-              "from": "requestedType",
-              "path": ""
-            }
-          },
-          "mappingPath": {
-            "op": "path",
-            "from": "mapping",
-            "path": "path"
-          },
-          "declaredContract": {
-            "op": "path",
-            "from": "mapping",
-            "path": "contract"
-          },
-          "fields": {
-            "op": "path",
-            "from": "mapping",
-            "path": "fields"
-          },
-          "fieldEntries": {
-            "op": "if",
-            "when": {
+              "from": "mapping",
+              "path": "path"
+            },
+            "declaredContract": {
+              "op": "path",
+              "from": "mapping",
+              "path": "contract"
+            },
+            "fields": {
+              "op": "path",
+              "from": "mapping",
+              "path": "fields"
+            },
+            "fieldEntries": {
+              "op": "if",
+              "when": {
+                "op": "structural-equals",
+                "left": {
+                  "op": "type",
+                  "value": {
+                    "op": "path",
+                    "from": "mapping",
+                    "path": "fields"
+                  }
+                },
+                "right": {
+                  "op": "literal",
+                  "value": "object"
+                }
+              },
+              "then": {
+                "op": "object-entries",
+                "value": {
+                  "op": "path",
+                  "from": "mapping",
+                  "path": "fields"
+                }
+              },
+              "else": {
+                "op": "array",
+                "items": []
+              }
+            },
+            "dottedFieldCount": {
+              "op": "length",
+              "value": {
+                "op": "filter",
+                "from": {
+                  "op": "path",
+                  "from": "fieldEntries",
+                  "path": ""
+                },
+                "as": "field",
+                "where": {
+                  "op": "includes",
+                  "in": {
+                    "op": "path",
+                    "from": "field",
+                    "path": "key"
+                  },
+                  "value": {
+                    "op": "literal",
+                    "value": "."
+                  }
+                }
+              }
+            },
+            "overrides": {
+              "op": "object-from-entries",
+              "value": {
+                "op": "map",
+                "from": {
+                  "op": "path",
+                  "from": "fieldEntries",
+                  "path": ""
+                },
+                "as": "field",
+                "value": {
+                  "op": "object",
+                  "fields": {
+                    "key": {
+                      "op": "path",
+                      "from": "field",
+                      "path": "key"
+                    },
+                    "value": {
+                      "op": "path",
+                      "from": "field",
+                      "path": "value"
+                    }
+                  }
+                }
+              }
+            },
+            "carrier": {
+              "op": "object",
+              "fields": {
+                "contractId": {
+                  "op": "path",
+                  "from": "mapping",
+                  "path": "contract"
+                }
+              }
+            },
+            "rawIsObject": {
               "op": "structural-equals",
               "left": {
                 "op": "type",
                 "value": {
                   "op": "path",
-                  "from": "mapping",
-                  "path": "fields"
+                  "from": "raw",
+                  "path": ""
                 }
               },
               "right": {
@@ -103,188 +206,88 @@
                 "value": "object"
               }
             },
-            "then": {
-              "op": "object-entries",
-              "value": {
-                "op": "path",
-                "from": "mapping",
-                "path": "fields"
-              }
-            },
-            "else": {
-              "op": "array",
-              "items": []
-            }
-          },
-          "dottedFieldCount": {
-            "op": "length",
-            "value": {
-              "op": "filter",
-              "from": {
-                "op": "path",
-                "from": "fieldEntries",
-                "path": ""
-              },
-              "as": "field",
-              "where": {
-                "op": "includes",
-                "in": {
-                  "op": "path",
-                  "from": "field",
-                  "path": "key"
-                },
-                "value": {
-                  "op": "literal",
-                  "value": "."
-                }
-              }
-            }
-          },
-          "overrides": {
-            "op": "object-from-entries",
-            "value": {
-              "op": "map",
-              "from": {
-                "op": "path",
-                "from": "fieldEntries",
-                "path": ""
-              },
-              "as": "field",
-              "value": {
-                "op": "object",
-                "fields": {
-                  "key": {
-                    "op": "path",
-                    "from": "field",
-                    "path": "key"
-                  },
-                  "value": {
-                    "op": "path",
-                    "from": "field",
-                    "path": "value"
-                  }
-                }
-              }
-            }
-          },
-          "carrier": {
-            "op": "object",
-            "fields": {
-              "contractId": {
-                "op": "path",
-                "from": "mapping",
-                "path": "contract"
-              }
-            }
-          },
-          "rawIsObject": {
-            "op": "structural-equals",
-            "left": {
-              "op": "type",
+            "rawContractId": {
+              "op": "lookup",
               "value": {
                 "op": "path",
                 "from": "raw",
                 "path": ""
+              },
+              "path": {
+                "op": "literal",
+                "value": "contractId"
               }
             },
-            "right": {
-              "op": "literal",
-              "value": "object"
-            }
-          },
-          "rawContractId": {
-            "op": "lookup",
-            "value": {
-              "op": "path",
-              "from": "raw",
-              "path": ""
-            },
-            "path": "contractId"
-          },
-          "isPassthrough": {
-            "op": "if",
-            "when": {
-              "op": "structural-equals",
-              "left": {
-                "op": "type",
-                "value": {
+            "isPassthrough": {
+              "op": "if",
+              "when": {
+                "op": "structural-equals",
+                "left": {
+                  "op": "type",
+                  "value": {
+                    "op": "path",
+                    "from": "mapping",
+                    "path": "contract"
+                  }
+                },
+                "right": {
+                  "op": "literal",
+                  "value": "string"
+                }
+              },
+              "then": {
+                "op": "structural-equals",
+                "left": {
+                  "op": "path",
+                  "from": "rawContractId",
+                  "path": ""
+                },
+                "right": {
                   "op": "path",
                   "from": "mapping",
                   "path": "contract"
                 }
               },
-              "right": {
+              "else": {
                 "op": "literal",
-                "value": "string"
+                "value": false
               }
             },
-            "then": {
-              "op": "structural-equals",
-              "left": {
-                "op": "path",
-                "from": "rawContractId",
-                "path": ""
+            "hasDot": {
+              "op": "if",
+              "when": {
+                "op": "structural-equals",
+                "left": {
+                  "op": "type",
+                  "value": {
+                    "op": "path",
+                    "from": "mapping",
+                    "path": "path"
+                  }
+                },
+                "right": {
+                  "op": "literal",
+                  "value": "string"
+                }
               },
-              "right": {
-                "op": "path",
-                "from": "mapping",
-                "path": "contract"
-              }
-            },
-            "else": {
-              "op": "literal",
-              "value": false
-            }
-          },
-          "hasDot": {
-            "op": "if",
-            "when": {
-              "op": "structural-equals",
-              "left": {
-                "op": "type",
-                "value": {
+              "then": {
+                "op": "includes",
+                "in": {
                   "op": "path",
                   "from": "mapping",
                   "path": "path"
+                },
+                "value": {
+                  "op": "literal",
+                  "value": "."
                 }
               },
-              "right": {
+              "else": {
                 "op": "literal",
-                "value": "string"
+                "value": false
               }
             },
-            "then": {
-              "op": "includes",
-              "in": {
-                "op": "path",
-                "from": "mapping",
-                "path": "path"
-              },
-              "value": {
-                "op": "literal",
-                "value": "."
-              }
-            },
-            "else": {
-              "op": "literal",
-              "value": false
-            }
-          },
-          "pathEmpty": {
-            "op": "structural-equals",
-            "left": {
-              "op": "path",
-              "from": "mapping",
-              "path": "path"
-            },
-            "right": {
-              "op": "literal",
-              "value": ""
-            }
-          },
-          "pathPrototype": {
-            "op": "if",
-            "when": {
+            "pathEmpty": {
               "op": "structural-equals",
               "left": {
                 "op": "path",
@@ -293,14 +296,10 @@
               },
               "right": {
                 "op": "literal",
-                "value": "__proto__"
+                "value": ""
               }
             },
-            "then": {
-              "op": "literal",
-              "value": true
-            },
-            "else": {
+            "pathPrototype": {
               "op": "if",
               "when": {
                 "op": "structural-equals",
@@ -311,7 +310,7 @@
                 },
                 "right": {
                   "op": "literal",
-                  "value": "prototype"
+                  "value": "__proto__"
                 }
               },
               "then": {
@@ -329,7 +328,7 @@
                   },
                   "right": {
                     "op": "literal",
-                    "value": "constructor"
+                    "value": "prototype"
                   }
                 },
                 "then": {
@@ -337,76 +336,148 @@
                   "value": true
                 },
                 "else": {
-                  "op": "literal",
-                  "value": false
+                  "op": "if",
+                  "when": {
+                    "op": "structural-equals",
+                    "left": {
+                      "op": "path",
+                      "from": "mapping",
+                      "path": "path"
+                    },
+                    "right": {
+                      "op": "literal",
+                      "value": "constructor"
+                    }
+                  },
+                  "then": {
+                    "op": "literal",
+                    "value": true
+                  },
+                  "else": {
+                    "op": "literal",
+                    "value": false
+                  }
                 }
               }
             }
-          }
-        },
-        "value": {
-          "op": "if",
-          "when": {
-            "op": "structural-equals",
-            "left": {
-              "op": "type",
-              "value": {
-                "op": "path",
-                "from": "request",
-                "path": "input"
-              }
-            },
-            "right": {
-              "op": "literal",
-              "value": "null"
-            }
           },
-          "then": {
-            "op": "object",
-            "fields": {
-              "input": {
-                "op": "literal",
-                "value": null
-              }
-            }
-          },
-          "else": {
+          "value": {
             "op": "if",
             "when": {
               "op": "structural-equals",
               "left": {
-                "op": "path",
-                "from": "resolvedType",
-                "path": ""
+                "op": "type",
+                "value": {
+                  "op": "path",
+                  "from": "request",
+                  "path": "input"
+                }
               },
               "right": {
                 "op": "literal",
-                "value": "json"
+                "value": "null"
               }
             },
             "then": {
               "op": "object",
               "fields": {
                 "input": {
-                  "op": "if",
-                  "when": {
-                    "op": "path",
-                    "from": "rawIsObject",
-                    "path": ""
-                  },
-                  "then": {
+                  "op": "literal",
+                  "value": null
+                }
+              }
+            },
+            "else": {
+              "op": "if",
+              "when": {
+                "op": "structural-equals",
+                "left": {
+                  "op": "path",
+                  "from": "resolvedType",
+                  "path": ""
+                },
+                "right": {
+                  "op": "literal",
+                  "value": "json"
+                }
+              },
+              "then": {
+                "op": "object",
+                "fields": {
+                  "input": {
                     "op": "if",
                     "when": {
                       "op": "path",
-                      "from": "isPassthrough",
+                      "from": "rawIsObject",
                       "path": ""
                     },
                     "then": {
-                      "op": "canonicalize",
-                      "value": {
+                      "op": "if",
+                      "when": {
+                        "op": "path",
+                        "from": "isPassthrough",
+                        "path": ""
+                      },
+                      "then": {
                         "op": "path",
                         "from": "raw",
                         "path": ""
+                      },
+                      "else": {
+                        "op": "if",
+                        "when": {
+                          "op": "path",
+                          "from": "hasDot",
+                          "path": ""
+                        },
+                        "then": {
+                          "op": "refuse",
+                          "code": "DOTTED_PATH_NOT_EXPRESSIBLE"
+                        },
+                        "else": {
+                          "op": "if",
+                          "when": {
+                            "op": "greater-than",
+                            "left": {
+                              "op": "path",
+                              "from": "dottedFieldCount",
+                              "path": ""
+                            },
+                            "right": {
+                              "op": "literal",
+                              "value": 0
+                            }
+                          },
+                          "then": {
+                            "op": "refuse",
+                            "code": "DOTTED_FIELD_PATH_NOT_EXPRESSIBLE"
+                          },
+                          "else": {
+                            "op": "merge",
+                            "values": [
+                              {
+                                "op": "merge",
+                                "values": [
+                                  {
+                                    "op": "path",
+                                    "from": "raw",
+                                    "path": ""
+                                  },
+                                  {
+                                    "op": "path",
+                                    "from": "carrier",
+                                    "path": ""
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "path",
+                                "from": "overrides",
+                                "path": ""
+                              }
+                            ]
+                          }
+                        }
                       }
                     },
                     "else": {
@@ -423,260 +494,86 @@
                       "else": {
                         "op": "if",
                         "when": {
-                          "op": "greater-than",
-                          "left": {
-                            "op": "path",
-                            "from": "dottedFieldCount",
-                            "path": ""
-                          },
-                          "right": {
-                            "op": "literal",
-                            "value": 0
-                          }
+                          "op": "path",
+                          "from": "pathEmpty",
+                          "path": ""
                         },
                         "then": {
                           "op": "refuse",
-                          "code": "DOTTED_FIELD_PATH_NOT_EXPRESSIBLE"
+                          "code": "PATH_NOT_DECLARED"
                         },
                         "else": {
-                          "op": "merge",
-                          "values": [
-                            {
+                          "op": "if",
+                          "when": {
+                            "op": "path",
+                            "from": "pathPrototype",
+                            "path": ""
+                          },
+                          "then": {
+                            "op": "refuse",
+                            "code": "PROTOTYPE_SEGMENT_REJECTED"
+                          },
+                          "else": {
+                            "op": "if",
+                            "when": {
+                              "op": "greater-than",
+                              "left": {
+                                "op": "path",
+                                "from": "dottedFieldCount",
+                                "path": ""
+                              },
+                              "right": {
+                                "op": "literal",
+                                "value": 0
+                              }
+                            },
+                            "then": {
+                              "op": "refuse",
+                              "code": "DOTTED_FIELD_PATH_NOT_EXPRESSIBLE"
+                            },
+                            "else": {
                               "op": "merge",
                               "values": [
                                 {
-                                  "op": "path",
-                                  "from": "raw",
-                                  "path": ""
+                                  "op": "merge",
+                                  "values": [
+                                    {
+                                      "op": "path",
+                                      "from": "carrier",
+                                      "path": ""
+                                    },
+                                    {
+                                      "op": "object-from-entries",
+                                      "value": {
+                                        "op": "array",
+                                        "items": [
+                                          {
+                                            "op": "object",
+                                            "fields": {
+                                              "key": {
+                                                "op": "path",
+                                                "from": "mapping",
+                                                "path": "path"
+                                              },
+                                              "value": {
+                                                "op": "path",
+                                                "from": "raw",
+                                                "path": ""
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
                                 },
                                 {
                                   "op": "path",
-                                  "from": "carrier",
+                                  "from": "overrides",
                                   "path": ""
                                 }
                               ]
-                            },
-                            {
-                              "op": "path",
-                              "from": "overrides",
-                              "path": ""
                             }
-                          ]
-                        }
-                      }
-                    }
-                  },
-                  "else": {
-                    "op": "if",
-                    "when": {
-                      "op": "path",
-                      "from": "hasDot",
-                      "path": ""
-                    },
-                    "then": {
-                      "op": "refuse",
-                      "code": "DOTTED_PATH_NOT_EXPRESSIBLE"
-                    },
-                    "else": {
-                      "op": "if",
-                      "when": {
-                        "op": "path",
-                        "from": "pathEmpty",
-                        "path": ""
-                      },
-                      "then": {
-                        "op": "refuse",
-                        "code": "PATH_NOT_DECLARED"
-                      },
-                      "else": {
-                        "op": "if",
-                        "when": {
-                          "op": "path",
-                          "from": "pathPrototype",
-                          "path": ""
-                        },
-                        "then": {
-                          "op": "refuse",
-                          "code": "PROTOTYPE_SEGMENT_REJECTED"
-                        },
-                        "else": {
-                          "op": "if",
-                          "when": {
-                            "op": "greater-than",
-                            "left": {
-                              "op": "path",
-                              "from": "dottedFieldCount",
-                              "path": ""
-                            },
-                            "right": {
-                              "op": "literal",
-                              "value": 0
-                            }
-                          },
-                          "then": {
-                            "op": "refuse",
-                            "code": "DOTTED_FIELD_PATH_NOT_EXPRESSIBLE"
-                          },
-                          "else": {
-                            "op": "merge",
-                            "values": [
-                              {
-                                "op": "merge",
-                                "values": [
-                                  {
-                                    "op": "path",
-                                    "from": "carrier",
-                                    "path": ""
-                                  },
-                                  {
-                                    "op": "object-from-entries",
-                                    "value": {
-                                      "op": "array",
-                                      "items": [
-                                        {
-                                          "op": "object",
-                                          "fields": {
-                                            "key": {
-                                              "op": "path",
-                                              "from": "mapping",
-                                              "path": "path"
-                                            },
-                                            "value": {
-                                              "op": "path",
-                                              "from": "raw",
-                                              "path": ""
-                                            }
-                                          }
-                                        }
-                                      ]
-                                    }
-                                  }
-                                ]
-                              },
-                              {
-                                "op": "path",
-                                "from": "overrides",
-                                "path": ""
-                              }
-                            ]
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            },
-            "else": {
-              "op": "if",
-              "when": {
-                "op": "structural-equals",
-                "left": {
-                  "op": "path",
-                  "from": "resolvedType",
-                  "path": ""
-                },
-                "right": {
-                  "op": "literal",
-                  "value": "text"
-                }
-              },
-              "then": {
-                "op": "object",
-                "fields": {
-                  "input": {
-                    "op": "if",
-                    "when": {
-                      "op": "path",
-                      "from": "hasDot",
-                      "path": ""
-                    },
-                    "then": {
-                      "op": "refuse",
-                      "code": "DOTTED_PATH_NOT_EXPRESSIBLE"
-                    },
-                    "else": {
-                      "op": "if",
-                      "when": {
-                        "op": "path",
-                        "from": "pathEmpty",
-                        "path": ""
-                      },
-                      "then": {
-                        "op": "refuse",
-                        "code": "PATH_NOT_DECLARED"
-                      },
-                      "else": {
-                        "op": "if",
-                        "when": {
-                          "op": "path",
-                          "from": "pathPrototype",
-                          "path": ""
-                        },
-                        "then": {
-                          "op": "refuse",
-                          "code": "PROTOTYPE_SEGMENT_REJECTED"
-                        },
-                        "else": {
-                          "op": "if",
-                          "when": {
-                            "op": "greater-than",
-                            "left": {
-                              "op": "path",
-                              "from": "dottedFieldCount",
-                              "path": ""
-                            },
-                            "right": {
-                              "op": "literal",
-                              "value": 0
-                            }
-                          },
-                          "then": {
-                            "op": "refuse",
-                            "code": "DOTTED_FIELD_PATH_NOT_EXPRESSIBLE"
-                          },
-                          "else": {
-                            "op": "merge",
-                            "values": [
-                              {
-                                "op": "merge",
-                                "values": [
-                                  {
-                                    "op": "path",
-                                    "from": "carrier",
-                                    "path": ""
-                                  },
-                                  {
-                                    "op": "object-from-entries",
-                                    "value": {
-                                      "op": "array",
-                                      "items": [
-                                        {
-                                          "op": "object",
-                                          "fields": {
-                                            "key": {
-                                              "op": "path",
-                                              "from": "mapping",
-                                              "path": "path"
-                                            },
-                                            "value": {
-                                              "op": "path",
-                                              "from": "raw",
-                                              "path": ""
-                                            }
-                                          }
-                                        }
-                                      ]
-                                    }
-                                  }
-                                ]
-                              },
-                              {
-                                "op": "path",
-                                "from": "overrides",
-                                "path": ""
-                              }
-                            ]
                           }
                         }
                       }
@@ -695,7 +592,7 @@
                   },
                   "right": {
                     "op": "literal",
-                    "value": "number"
+                    "value": "text"
                   }
                 },
                 "then": {
@@ -777,12 +674,9 @@
                                                 "path": "path"
                                               },
                                               "value": {
-                                                "op": "parse-json",
-                                                "value": {
-                                                  "op": "path",
-                                                  "from": "raw",
-                                                  "path": ""
-                                                }
+                                                "op": "path",
+                                                "from": "raw",
+                                                "path": ""
                                               }
                                             }
                                           }
@@ -815,7 +709,7 @@
                     },
                     "right": {
                       "op": "literal",
-                      "value": "boolean"
+                      "value": "number"
                     }
                   },
                   "then": {
@@ -901,41 +795,58 @@
                                                   "when": {
                                                     "op": "structural-equals",
                                                     "left": {
-                                                      "op": "path",
-                                                      "from": "raw",
-                                                      "path": ""
-                                                    },
-                                                    "right": {
-                                                      "op": "literal",
-                                                      "value": true
-                                                    }
-                                                  },
-                                                  "then": {
-                                                    "op": "literal",
-                                                    "value": true
-                                                  },
-                                                  "else": {
-                                                    "op": "if",
-                                                    "when": {
-                                                      "op": "structural-equals",
-                                                      "left": {
+                                                      "op": "type",
+                                                      "value": {
                                                         "op": "path",
                                                         "from": "raw",
                                                         "path": ""
-                                                      },
-                                                      "right": {
-                                                        "op": "literal",
-                                                        "value": "true"
                                                       }
                                                     },
-                                                    "then": {
+                                                    "right": {
                                                       "op": "literal",
-                                                      "value": true
-                                                    },
-                                                    "else": {
-                                                      "op": "literal",
-                                                      "value": false
+                                                      "value": "string"
                                                     }
+                                                  },
+                                                  "then": {
+                                                    "op": "let",
+                                                    "bindings": {
+                                                      "parsed": {
+                                                        "op": "try-parse-json",
+                                                        "value": {
+                                                          "op": "path",
+                                                          "from": "raw",
+                                                          "path": ""
+                                                        }
+                                                      }
+                                                    },
+                                                    "value": {
+                                                      "op": "if",
+                                                      "when": {
+                                                        "op": "structural-equals",
+                                                        "left": {
+                                                          "op": "path",
+                                                          "from": "parsed",
+                                                          "path": "disposition"
+                                                        },
+                                                        "right": {
+                                                          "op": "literal",
+                                                          "value": "PARSED"
+                                                        }
+                                                      },
+                                                      "then": {
+                                                        "op": "path",
+                                                        "from": "parsed",
+                                                        "path": "value"
+                                                      },
+                                                      "else": {
+                                                        "op": "refuse",
+                                                        "code": "VALUE_NOT_PARSABLE"
+                                                      }
+                                                    }
+                                                  },
+                                                  "else": {
+                                                    "op": "refuse",
+                                                    "code": "OPERAND_NOT_PRIMITIVE"
                                                   }
                                                 }
                                               }
@@ -959,8 +870,163 @@
                     }
                   },
                   "else": {
-                    "op": "refuse",
-                    "code": "CAPABILITY_INPUT_TYPE_NOT_OFFERED"
+                    "op": "if",
+                    "when": {
+                      "op": "structural-equals",
+                      "left": {
+                        "op": "path",
+                        "from": "resolvedType",
+                        "path": ""
+                      },
+                      "right": {
+                        "op": "literal",
+                        "value": "boolean"
+                      }
+                    },
+                    "then": {
+                      "op": "object",
+                      "fields": {
+                        "input": {
+                          "op": "if",
+                          "when": {
+                            "op": "path",
+                            "from": "hasDot",
+                            "path": ""
+                          },
+                          "then": {
+                            "op": "refuse",
+                            "code": "DOTTED_PATH_NOT_EXPRESSIBLE"
+                          },
+                          "else": {
+                            "op": "if",
+                            "when": {
+                              "op": "path",
+                              "from": "pathEmpty",
+                              "path": ""
+                            },
+                            "then": {
+                              "op": "refuse",
+                              "code": "PATH_NOT_DECLARED"
+                            },
+                            "else": {
+                              "op": "if",
+                              "when": {
+                                "op": "path",
+                                "from": "pathPrototype",
+                                "path": ""
+                              },
+                              "then": {
+                                "op": "refuse",
+                                "code": "PROTOTYPE_SEGMENT_REJECTED"
+                              },
+                              "else": {
+                                "op": "if",
+                                "when": {
+                                  "op": "greater-than",
+                                  "left": {
+                                    "op": "path",
+                                    "from": "dottedFieldCount",
+                                    "path": ""
+                                  },
+                                  "right": {
+                                    "op": "literal",
+                                    "value": 0
+                                  }
+                                },
+                                "then": {
+                                  "op": "refuse",
+                                  "code": "DOTTED_FIELD_PATH_NOT_EXPRESSIBLE"
+                                },
+                                "else": {
+                                  "op": "merge",
+                                  "values": [
+                                    {
+                                      "op": "merge",
+                                      "values": [
+                                        {
+                                          "op": "path",
+                                          "from": "carrier",
+                                          "path": ""
+                                        },
+                                        {
+                                          "op": "object-from-entries",
+                                          "value": {
+                                            "op": "array",
+                                            "items": [
+                                              {
+                                                "op": "object",
+                                                "fields": {
+                                                  "key": {
+                                                    "op": "path",
+                                                    "from": "mapping",
+                                                    "path": "path"
+                                                  },
+                                                  "value": {
+                                                    "op": "if",
+                                                    "when": {
+                                                      "op": "structural-equals",
+                                                      "left": {
+                                                        "op": "path",
+                                                        "from": "raw",
+                                                        "path": ""
+                                                      },
+                                                      "right": {
+                                                        "op": "literal",
+                                                        "value": true
+                                                      }
+                                                    },
+                                                    "then": {
+                                                      "op": "literal",
+                                                      "value": true
+                                                    },
+                                                    "else": {
+                                                      "op": "if",
+                                                      "when": {
+                                                        "op": "structural-equals",
+                                                        "left": {
+                                                          "op": "path",
+                                                          "from": "raw",
+                                                          "path": ""
+                                                        },
+                                                        "right": {
+                                                          "op": "literal",
+                                                          "value": "true"
+                                                        }
+                                                      },
+                                                      "then": {
+                                                        "op": "literal",
+                                                        "value": true
+                                                      },
+                                                      "else": {
+                                                        "op": "literal",
+                                                        "value": false
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "op": "path",
+                                      "from": "overrides",
+                                      "path": ""
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "else": {
+                      "op": "refuse",
+                      "code": "CAPABILITY_INPUT_TYPE_NOT_OFFERED"
+                    }
                   }
                 }
               }
@@ -972,65 +1038,51 @@
     {
       "id": "build-reader-input",
       "expression": {
-        "op": "if",
-        "when": {
+        "op": "let",
+        "bindings": {
+          "request": {
+            "op": "path",
+            "from": "input",
+            "path": "request"
+          },
+          "operation": {
+            "op": "path",
+            "from": "input",
+            "path": "operation"
+          },
+          "selection": {
+            "op": "path",
+            "from": "input",
+            "path": "selection"
+          },
+          "selectedScenarioId": {
+            "op": "path",
+            "from": "input",
+            "path": "selectedScenarioId"
+          },
+          "view": {
+            "op": "path",
+            "from": "input",
+            "path": "view"
+          }
+        },
+        "value": {
           "op": "if",
           "when": {
-            "op": "structural-equals",
-            "left": {
-              "op": "type",
-              "value": {
-                "op": "path",
-                "from": "request",
-                "path": "subject"
-              }
-            },
-            "right": {
-              "op": "literal",
-              "value": "null"
-            }
-          },
-          "then": {
-            "op": "literal",
-            "value": false
-          },
-          "else": {
             "op": "if",
             "when": {
-              "op": "if",
-              "when": {
-                "op": "structural-equals",
-                "left": {
-                  "op": "type",
-                  "value": {
-                    "op": "path",
-                    "from": "operation",
-                    "path": "subjectField"
-                  }
-                },
-                "right": {
-                  "op": "literal",
-                  "value": "string"
+              "op": "structural-equals",
+              "left": {
+                "op": "type",
+                "value": {
+                  "op": "path",
+                  "from": "request",
+                  "path": "subject"
                 }
               },
-              "then": {
-                "op": "greater-than",
-                "left": {
-                  "op": "length",
-                  "value": {
-                    "op": "path",
-                    "from": "operation",
-                    "path": "subjectField"
-                  }
-                },
-                "right": {
-                  "op": "literal",
-                  "value": 0
-                }
-              },
-              "else": {
+              "right": {
                 "op": "literal",
-                "value": false
+                "value": "null"
               }
             },
             "then": {
@@ -1038,95 +1090,124 @@
               "value": false
             },
             "else": {
-              "op": "literal",
-              "value": true
+              "op": "if",
+              "when": {
+                "op": "if",
+                "when": {
+                  "op": "structural-equals",
+                  "left": {
+                    "op": "type",
+                    "value": {
+                      "op": "path",
+                      "from": "operation",
+                      "path": "subjectField"
+                    }
+                  },
+                  "right": {
+                    "op": "literal",
+                    "value": "string"
+                  }
+                },
+                "then": {
+                  "op": "greater-than",
+                  "left": {
+                    "op": "length",
+                    "value": {
+                      "op": "path",
+                      "from": "operation",
+                      "path": "subjectField"
+                    }
+                  },
+                  "right": {
+                    "op": "literal",
+                    "value": 0
+                  }
+                },
+                "else": {
+                  "op": "literal",
+                  "value": false
+                }
+              },
+              "then": {
+                "op": "literal",
+                "value": false
+              },
+              "else": {
+                "op": "literal",
+                "value": true
+              }
             }
-          }
-        },
-        "then": {
-          "op": "refuse",
-          "code": "CAPABILITY_READER_SUBJECT_FIELD_NOT_DECLARED"
-        },
-        "else": {
-          "op": "let",
-          "bindings": {
-            "subject": {
-              "op": "path",
-              "from": "request",
-              "path": "subject"
-            },
-            "subjectField": {
-              "op": "path",
-              "from": "operation",
-              "path": "subjectField"
-            },
-            "query": {
-              "op": "path",
-              "from": "request",
-              "path": "query"
-            },
-            "namespaceId": {
-              "op": "path",
-              "from": "selection",
-              "path": "namespaceId"
-            },
-            "scenarioId": {
-              "op": "path",
-              "from": "selectedScenarioId",
-              "path": ""
-            },
-            "input": {
-              "op": "path",
-              "from": "request",
-              "path": "input"
-            },
-            "viewId": {
-              "op": "lookup",
-              "value": {
+          },
+          "then": {
+            "op": "refuse",
+            "code": "CAPABILITY_READER_SUBJECT_FIELD_NOT_DECLARED"
+          },
+          "else": {
+            "op": "let",
+            "bindings": {
+              "subject": {
+                "op": "path",
+                "from": "request",
+                "path": "subject"
+              },
+              "subjectField": {
+                "op": "path",
+                "from": "operation",
+                "path": "subjectField"
+              },
+              "query": {
+                "op": "path",
+                "from": "request",
+                "path": "query"
+              },
+              "namespaceId": {
+                "op": "path",
+                "from": "selection",
+                "path": "namespaceId"
+              },
+              "scenarioId": {
+                "op": "path",
+                "from": "selectedScenarioId",
+                "path": ""
+              },
+              "input": {
                 "op": "path",
                 "from": "request",
                 "path": "input"
               },
-              "path": "viewId"
-            },
-            "readerProjection": {
-              "op": "path",
-              "from": "operation",
-              "path": "readerInputProjection"
-            },
-            "viewProjectionMap": {
-              "op": "path",
-              "from": "operation",
-              "path": "viewInputProjection"
-            },
-            "viewName": {
-              "op": "path",
-              "from": "view",
-              "path": ""
-            },
-            "viewProjection": {
-              "op": "if",
-              "when": {
-                "op": "structural-equals",
-                "left": {
-                  "op": "type",
-                  "value": {
-                    "op": "path",
-                    "from": "viewName",
-                    "path": ""
-                  }
+              "viewId": {
+                "op": "lookup",
+                "value": {
+                  "op": "path",
+                  "from": "request",
+                  "path": "input"
                 },
-                "right": {
+                "path": {
                   "op": "literal",
-                  "value": "string"
+                  "value": "viewId"
                 }
               },
-              "then": {
+              "readerProjection": {
+                "op": "path",
+                "from": "operation",
+                "path": "readerInputProjection"
+              },
+              "viewProjectionMap": {
+                "op": "path",
+                "from": "operation",
+                "path": "viewInputProjection"
+              },
+              "viewName": {
+                "op": "path",
+                "from": "view",
+                "path": ""
+              },
+              "viewProjection": {
                 "op": "if",
                 "when": {
-                  "op": "greater-than",
+                  "op": "structural-equals",
                   "left": {
-                    "op": "length",
+                    "op": "type",
                     "value": {
                       "op": "path",
                       "from": "viewName",
@@ -1135,20 +1216,42 @@
                   },
                   "right": {
                     "op": "literal",
-                    "value": 0
+                    "value": "string"
                   }
                 },
                 "then": {
-                  "op": "lookup",
-                  "value": {
-                    "op": "path",
-                    "from": "viewProjectionMap",
-                    "path": ""
+                  "op": "if",
+                  "when": {
+                    "op": "greater-than",
+                    "left": {
+                      "op": "length",
+                      "value": {
+                        "op": "path",
+                        "from": "viewName",
+                        "path": ""
+                      }
+                    },
+                    "right": {
+                      "op": "literal",
+                      "value": 0
+                    }
                   },
-                  "path": {
-                    "op": "path",
-                    "from": "viewName",
-                    "path": ""
+                  "then": {
+                    "op": "lookup",
+                    "value": {
+                      "op": "path",
+                      "from": "viewProjectionMap",
+                      "path": ""
+                    },
+                    "path": {
+                      "op": "path",
+                      "from": "viewName",
+                      "path": ""
+                    }
+                  },
+                  "else": {
+                    "op": "literal",
+                    "value": null
                   }
                 },
                 "else": {
@@ -1156,50 +1259,274 @@
                   "value": null
                 }
               },
-              "else": {
-                "op": "literal",
-                "value": null
+              "entries": {
+                "op": "array",
+                "items": [
+                  {
+                    "op": "if",
+                    "when": {
+                      "op": "structural-equals",
+                      "left": {
+                        "op": "type",
+                        "value": {
+                          "op": "path",
+                          "from": "request",
+                          "path": "subject"
+                        }
+                      },
+                      "right": {
+                        "op": "literal",
+                        "value": "null"
+                      }
+                    },
+                    "then": {
+                      "op": "literal",
+                      "value": null
+                    },
+                    "else": {
+                      "op": "object",
+                      "fields": {
+                        "key": {
+                          "op": "path",
+                          "from": "operation",
+                          "path": "subjectField"
+                        },
+                        "value": {
+                          "op": "path",
+                          "from": "request",
+                          "path": "subject"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "op": "if",
+                    "when": {
+                      "op": "structural-equals",
+                      "left": {
+                        "op": "type",
+                        "value": {
+                          "op": "path",
+                          "from": "request",
+                          "path": "query"
+                        }
+                      },
+                      "right": {
+                        "op": "literal",
+                        "value": "null"
+                      }
+                    },
+                    "then": {
+                      "op": "literal",
+                      "value": null
+                    },
+                    "else": {
+                      "op": "object",
+                      "fields": {
+                        "key": {
+                          "op": "literal",
+                          "value": "query"
+                        },
+                        "value": {
+                          "op": "path",
+                          "from": "request",
+                          "path": "query"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "op": "if",
+                    "when": {
+                      "op": "structural-equals",
+                      "left": {
+                        "op": "type",
+                        "value": {
+                          "op": "path",
+                          "from": "selection",
+                          "path": "namespaceId"
+                        }
+                      },
+                      "right": {
+                        "op": "literal",
+                        "value": "null"
+                      }
+                    },
+                    "then": {
+                      "op": "literal",
+                      "value": null
+                    },
+                    "else": {
+                      "op": "object",
+                      "fields": {
+                        "key": {
+                          "op": "literal",
+                          "value": "namespaceId"
+                        },
+                        "value": {
+                          "op": "path",
+                          "from": "selection",
+                          "path": "namespaceId"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "op": "if",
+                    "when": {
+                      "op": "structural-equals",
+                      "left": {
+                        "op": "type",
+                        "value": {
+                          "op": "path",
+                          "from": "selectedScenarioId",
+                          "path": ""
+                        }
+                      },
+                      "right": {
+                        "op": "literal",
+                        "value": "null"
+                      }
+                    },
+                    "then": {
+                      "op": "literal",
+                      "value": null
+                    },
+                    "else": {
+                      "op": "object",
+                      "fields": {
+                        "key": {
+                          "op": "literal",
+                          "value": "scenarioId"
+                        },
+                        "value": {
+                          "op": "path",
+                          "from": "selectedScenarioId",
+                          "path": ""
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "op": "if",
+                    "when": {
+                      "op": "structural-equals",
+                      "left": {
+                        "op": "type",
+                        "value": {
+                          "op": "path",
+                          "from": "request",
+                          "path": "input"
+                        }
+                      },
+                      "right": {
+                        "op": "literal",
+                        "value": "null"
+                      }
+                    },
+                    "then": {
+                      "op": "literal",
+                      "value": null
+                    },
+                    "else": {
+                      "op": "object",
+                      "fields": {
+                        "key": {
+                          "op": "literal",
+                          "value": "input"
+                        },
+                        "value": {
+                          "op": "path",
+                          "from": "request",
+                          "path": "input"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "op": "if",
+                    "when": {
+                      "op": "structural-equals",
+                      "left": {
+                        "op": "type",
+                        "value": {
+                          "op": "path",
+                          "from": "viewId",
+                          "path": ""
+                        }
+                      },
+                      "right": {
+                        "op": "literal",
+                        "value": "string"
+                      }
+                    },
+                    "then": {
+                      "op": "object",
+                      "fields": {
+                        "key": {
+                          "op": "literal",
+                          "value": "viewId"
+                        },
+                        "value": {
+                          "op": "path",
+                          "from": "viewId",
+                          "path": ""
+                        }
+                      }
+                    },
+                    "else": {
+                      "op": "literal",
+                      "value": null
+                    }
+                  }
+                ]
+              },
+              "base": {
+                "op": "object-from-entries",
+                "value": {
+                  "op": "filter",
+                  "from": {
+                    "op": "path",
+                    "from": "entries",
+                    "path": ""
+                  },
+                  "as": "entry",
+                  "where": {
+                    "op": "if",
+                    "when": {
+                      "op": "structural-equals",
+                      "left": {
+                        "op": "type",
+                        "value": {
+                          "op": "path",
+                          "from": "entry",
+                          "path": ""
+                        }
+                      },
+                      "right": {
+                        "op": "literal",
+                        "value": "null"
+                      }
+                    },
+                    "then": {
+                      "op": "literal",
+                      "value": false
+                    },
+                    "else": {
+                      "op": "literal",
+                      "value": true
+                    }
+                  }
+                }
               }
             },
-            "entries": {
-              "op": "array",
-              "items": [
+            "value": {
+              "op": "merge",
+              "values": [
                 {
-                  "op": "if",
-                  "when": {
-                    "op": "structural-equals",
-                    "left": {
-                      "op": "type",
-                      "value": {
-                        "op": "path",
-                        "from": "request",
-                        "path": "subject"
-                      }
-                    },
-                    "right": {
-                      "op": "literal",
-                      "value": "null"
-                    }
-                  },
-                  "then": {
-                    "op": "literal",
-                    "value": null
-                  },
-                  "else": {
-                    "op": "object",
-                    "fields": {
-                      "key": {
-                        "op": "path",
-                        "from": "operation",
-                        "path": "subjectField"
-                      },
-                      "value": {
-                        "op": "path",
-                        "from": "request",
-                        "path": "subject"
-                      }
-                    }
-                  }
+                  "op": "path",
+                  "from": "base",
+                  "path": ""
                 },
                 {
                   "op": "if",
@@ -1209,104 +1536,23 @@
                       "op": "type",
                       "value": {
                         "op": "path",
-                        "from": "request",
-                        "path": "query"
-                      }
-                    },
-                    "right": {
-                      "op": "literal",
-                      "value": "null"
-                    }
-                  },
-                  "then": {
-                    "op": "literal",
-                    "value": null
-                  },
-                  "else": {
-                    "op": "object",
-                    "fields": {
-                      "key": {
-                        "op": "literal",
-                        "value": "query"
-                      },
-                      "value": {
-                        "op": "path",
-                        "from": "request",
-                        "path": "query"
-                      }
-                    }
-                  }
-                },
-                {
-                  "op": "if",
-                  "when": {
-                    "op": "structural-equals",
-                    "left": {
-                      "op": "type",
-                      "value": {
-                        "op": "path",
-                        "from": "selection",
-                        "path": "namespaceId"
-                      }
-                    },
-                    "right": {
-                      "op": "literal",
-                      "value": "null"
-                    }
-                  },
-                  "then": {
-                    "op": "literal",
-                    "value": null
-                  },
-                  "else": {
-                    "op": "object",
-                    "fields": {
-                      "key": {
-                        "op": "literal",
-                        "value": "namespaceId"
-                      },
-                      "value": {
-                        "op": "path",
-                        "from": "selection",
-                        "path": "namespaceId"
-                      }
-                    }
-                  }
-                },
-                {
-                  "op": "if",
-                  "when": {
-                    "op": "structural-equals",
-                    "left": {
-                      "op": "type",
-                      "value": {
-                        "op": "path",
-                        "from": "selectedScenarioId",
+                        "from": "readerProjection",
                         "path": ""
                       }
                     },
                     "right": {
                       "op": "literal",
-                      "value": "null"
+                      "value": "object"
                     }
                   },
                   "then": {
-                    "op": "literal",
-                    "value": null
+                    "op": "path",
+                    "from": "readerProjection",
+                    "path": ""
                   },
                   "else": {
-                    "op": "object",
-                    "fields": {
-                      "key": {
-                        "op": "literal",
-                        "value": "scenarioId"
-                      },
-                      "value": {
-                        "op": "path",
-                        "from": "selectedScenarioId",
-                        "path": ""
-                      }
-                    }
+                    "op": "literal",
+                    "value": null
                   }
                 },
                 {
@@ -1317,64 +1563,19 @@
                       "op": "type",
                       "value": {
                         "op": "path",
-                        "from": "request",
-                        "path": "input"
-                      }
-                    },
-                    "right": {
-                      "op": "literal",
-                      "value": "null"
-                    }
-                  },
-                  "then": {
-                    "op": "literal",
-                    "value": null
-                  },
-                  "else": {
-                    "op": "object",
-                    "fields": {
-                      "key": {
-                        "op": "literal",
-                        "value": "input"
-                      },
-                      "value": {
-                        "op": "path",
-                        "from": "request",
-                        "path": "input"
-                      }
-                    }
-                  }
-                },
-                {
-                  "op": "if",
-                  "when": {
-                    "op": "structural-equals",
-                    "left": {
-                      "op": "type",
-                      "value": {
-                        "op": "path",
-                        "from": "viewId",
+                        "from": "viewProjection",
                         "path": ""
                       }
                     },
                     "right": {
                       "op": "literal",
-                      "value": "string"
+                      "value": "object"
                     }
                   },
                   "then": {
-                    "op": "object",
-                    "fields": {
-                      "key": {
-                        "op": "literal",
-                        "value": "viewId"
-                      },
-                      "value": {
-                        "op": "path",
-                        "from": "viewId",
-                        "path": ""
-                      }
-                    }
+                    "op": "path",
+                    "from": "viewProjection",
+                    "path": ""
                   },
                   "else": {
                     "op": "literal",
@@ -1382,109 +1583,7 @@
                   }
                 }
               ]
-            },
-            "base": {
-              "op": "object-from-entries",
-              "value": {
-                "op": "filter",
-                "from": {
-                  "op": "path",
-                  "from": "entries",
-                  "path": ""
-                },
-                "as": "entry",
-                "where": {
-                  "op": "if",
-                  "when": {
-                    "op": "structural-equals",
-                    "left": {
-                      "op": "type",
-                      "value": {
-                        "op": "path",
-                        "from": "entry",
-                        "path": ""
-                      }
-                    },
-                    "right": {
-                      "op": "literal",
-                      "value": "null"
-                    }
-                  },
-                  "then": {
-                    "op": "literal",
-                    "value": false
-                  },
-                  "else": {
-                    "op": "literal",
-                    "value": true
-                  }
-                }
-              }
             }
-          },
-          "value": {
-            "op": "merge",
-            "values": [
-              {
-                "op": "path",
-                "from": "base",
-                "path": ""
-              },
-              {
-                "op": "if",
-                "when": {
-                  "op": "structural-equals",
-                  "left": {
-                    "op": "type",
-                    "value": {
-                      "op": "path",
-                      "from": "readerProjection",
-                      "path": ""
-                    }
-                  },
-                  "right": {
-                    "op": "literal",
-                    "value": "object"
-                  }
-                },
-                "then": {
-                  "op": "path",
-                  "from": "readerProjection",
-                  "path": ""
-                },
-                "else": {
-                  "op": "literal",
-                  "value": null
-                }
-              },
-              {
-                "op": "if",
-                "when": {
-                  "op": "structural-equals",
-                  "left": {
-                    "op": "type",
-                    "value": {
-                      "op": "path",
-                      "from": "viewProjection",
-                      "path": ""
-                    }
-                  },
-                  "right": {
-                    "op": "literal",
-                    "value": "object"
-                  }
-                },
-                "then": {
-                  "op": "path",
-                  "from": "viewProjection",
-                  "path": ""
-                },
-                "else": {
-                  "op": "literal",
-                  "value": null
-                }
-              }
-            ]
           }
         }
       }
@@ -1494,260 +1593,302 @@
       "expression": {
         "op": "let",
         "bindings": {
-          "subjectValue": {
+          "subject": {
             "op": "path",
-            "from": "subject",
-            "path": ""
+            "from": "input",
+            "path": "subject"
           },
-          "scenarioValue": {
+          "scenarioId": {
             "op": "path",
-            "from": "scenarioId",
-            "path": ""
+            "from": "input",
+            "path": "scenarioId"
           },
-          "testimonyValue": {
+          "testimony": {
             "op": "path",
-            "from": "testimony",
-            "path": ""
+            "from": "input",
+            "path": "testimony"
           },
-          "planValue": {
+          "plan": {
             "op": "path",
-            "from": "plan",
-            "path": ""
+            "from": "input",
+            "path": "plan"
           },
-          "planCanonical": {
-            "op": "lookup",
-            "value": {
-              "op": "path",
-              "from": "planValue",
-              "path": ""
-            },
-            "path": "canonicalGraph"
-          },
-          "planGraph": {
-            "op": "if",
-            "when": {
-              "op": "structural-equals",
-              "left": {
-                "op": "type",
-                "value": {
-                  "op": "path",
-                  "from": "planCanonical",
-                  "path": ""
-                }
-              },
-              "right": {
-                "op": "literal",
-                "value": "object"
-              }
-            },
-            "then": {
-              "op": "path",
-              "from": "planCanonical",
-              "path": ""
-            },
-            "else": {
-              "op": "path",
-              "from": "planValue",
-              "path": ""
-            }
-          },
-          "cells": {
-            "op": "lookup",
-            "value": {
-              "op": "path",
-              "from": "planGraph",
-              "path": ""
-            },
-            "path": "cells"
-          },
-          "cellList": {
-            "op": "if",
-            "when": {
-              "op": "structural-equals",
-              "left": {
-                "op": "type",
-                "value": {
-                  "op": "path",
-                  "from": "cells",
-                  "path": ""
-                }
-              },
-              "right": {
-                "op": "literal",
-                "value": "array"
-              }
-            },
-            "then": {
-              "op": "path",
-              "from": "cells",
-              "path": ""
-            },
-            "else": {
-              "op": "array",
-              "items": []
-            }
-          },
-          "cellTestimonyValue": {
-            "op": "lookup",
-            "value": {
-              "op": "path",
-              "from": "testimonyValue",
-              "path": ""
-            },
-            "path": "cellTestimony"
-          },
-          "edgeTestimonyValue": {
-            "op": "lookup",
-            "value": {
-              "op": "path",
-              "from": "testimonyValue",
-              "path": ""
-            },
-            "path": "edgeTestimony"
-          },
-          "plannedCells": {
-            "op": "map",
-            "from": {
-              "op": "path",
-              "from": "cellList",
-              "path": ""
-            },
-            "as": "cell",
-            "value": {
-              "op": "object",
-              "fields": {
-                "cellId": {
-                  "op": "path",
-                  "from": "cell",
-                  "path": "cellId"
-                },
-                "parentCellId": {
-                  "op": "path",
-                  "from": "cell",
-                  "path": "parentCellId"
-                },
-                "altitude": {
-                  "op": "path",
-                  "from": "cell",
-                  "path": "altitude"
-                }
-              }
-            }
+          "contractId": {
+            "op": "path",
+            "from": "input",
+            "path": "contractId"
           }
         },
         "value": {
-          "op": "object",
-          "fields": {
-            "contractId": {
+          "op": "let",
+          "bindings": {
+            "subjectValue": {
               "op": "path",
-              "from": "contractId",
+              "from": "subject",
               "path": ""
             },
-            "payload": {
-              "op": "merge",
-              "values": [
-                {
-                  "op": "object",
-                  "fields": {
-                    "capabilityId": {
-                      "op": "path",
-                      "from": "subjectValue",
-                      "path": ""
-                    },
-                    "cellTestimony": {
-                      "op": "if",
-                      "when": {
-                        "op": "structural-equals",
-                        "left": {
-                          "op": "type",
-                          "value": {
-                            "op": "path",
-                            "from": "cellTestimonyValue",
-                            "path": ""
-                          }
-                        },
-                        "right": {
-                          "op": "literal",
-                          "value": "array"
-                        }
-                      },
-                      "then": {
-                        "op": "path",
-                        "from": "cellTestimonyValue",
-                        "path": ""
-                      },
-                      "else": {
-                        "op": "array",
-                        "items": []
-                      }
-                    },
-                    "edgeTestimony": {
-                      "op": "if",
-                      "when": {
-                        "op": "structural-equals",
-                        "left": {
-                          "op": "type",
-                          "value": {
-                            "op": "path",
-                            "from": "edgeTestimonyValue",
-                            "path": ""
-                          }
-                        },
-                        "right": {
-                          "op": "literal",
-                          "value": "array"
-                        }
-                      },
-                      "then": {
-                        "op": "path",
-                        "from": "edgeTestimonyValue",
-                        "path": ""
-                      },
-                      "else": {
-                        "op": "array",
-                        "items": []
-                      }
-                    },
-                    "plannedCells": {
-                      "op": "path",
-                      "from": "plannedCells",
-                      "path": ""
-                    }
+            "scenarioValue": {
+              "op": "path",
+              "from": "scenarioId",
+              "path": ""
+            },
+            "testimonyValue": {
+              "op": "path",
+              "from": "testimony",
+              "path": ""
+            },
+            "planValue": {
+              "op": "path",
+              "from": "plan",
+              "path": ""
+            },
+            "planCanonical": {
+              "op": "lookup",
+              "value": {
+                "op": "path",
+                "from": "planValue",
+                "path": ""
+              },
+              "path": {
+                "op": "literal",
+                "value": "canonicalGraph"
+              }
+            },
+            "planGraph": {
+              "op": "if",
+              "when": {
+                "op": "structural-equals",
+                "left": {
+                  "op": "type",
+                  "value": {
+                    "op": "path",
+                    "from": "planCanonical",
+                    "path": ""
                   }
                 },
-                {
-                  "op": "if",
-                  "when": {
-                    "op": "structural-equals",
-                    "left": {
-                      "op": "type",
-                      "value": {
-                        "op": "path",
-                        "from": "scenarioValue",
-                        "path": ""
-                      }
-                    },
-                    "right": {
-                      "op": "literal",
-                      "value": "null"
-                    }
+                "right": {
+                  "op": "literal",
+                  "value": "object"
+                }
+              },
+              "then": {
+                "op": "path",
+                "from": "planCanonical",
+                "path": ""
+              },
+              "else": {
+                "op": "path",
+                "from": "planValue",
+                "path": ""
+              }
+            },
+            "cells": {
+              "op": "lookup",
+              "value": {
+                "op": "path",
+                "from": "planGraph",
+                "path": ""
+              },
+              "path": {
+                "op": "literal",
+                "value": "cells"
+              }
+            },
+            "cellList": {
+              "op": "if",
+              "when": {
+                "op": "structural-equals",
+                "left": {
+                  "op": "type",
+                  "value": {
+                    "op": "path",
+                    "from": "cells",
+                    "path": ""
+                  }
+                },
+                "right": {
+                  "op": "literal",
+                  "value": "array"
+                }
+              },
+              "then": {
+                "op": "path",
+                "from": "cells",
+                "path": ""
+              },
+              "else": {
+                "op": "array",
+                "items": []
+              }
+            },
+            "cellTestimonyValue": {
+              "op": "lookup",
+              "value": {
+                "op": "path",
+                "from": "testimonyValue",
+                "path": ""
+              },
+              "path": {
+                "op": "literal",
+                "value": "cellTestimony"
+              }
+            },
+            "edgeTestimonyValue": {
+              "op": "lookup",
+              "value": {
+                "op": "path",
+                "from": "testimonyValue",
+                "path": ""
+              },
+              "path": {
+                "op": "literal",
+                "value": "edgeTestimony"
+              }
+            },
+            "plannedCells": {
+              "op": "map",
+              "from": {
+                "op": "path",
+                "from": "cellList",
+                "path": ""
+              },
+              "as": "cell",
+              "value": {
+                "op": "object",
+                "fields": {
+                  "cellId": {
+                    "op": "path",
+                    "from": "cell",
+                    "path": "cellId"
                   },
-                  "then": {
-                    "op": "literal",
-                    "value": null
+                  "parentCellId": {
+                    "op": "path",
+                    "from": "cell",
+                    "path": "parentCellId"
                   },
-                  "else": {
+                  "altitude": {
+                    "op": "path",
+                    "from": "cell",
+                    "path": "altitude"
+                  }
+                }
+              }
+            }
+          },
+          "value": {
+            "op": "object",
+            "fields": {
+              "contractId": {
+                "op": "path",
+                "from": "contractId",
+                "path": ""
+              },
+              "payload": {
+                "op": "merge",
+                "values": [
+                  {
                     "op": "object",
                     "fields": {
-                      "scenarioId": {
+                      "capabilityId": {
                         "op": "path",
-                        "from": "scenarioValue",
+                        "from": "subjectValue",
                         "path": ""
+                      },
+                      "cellTestimony": {
+                        "op": "if",
+                        "when": {
+                          "op": "structural-equals",
+                          "left": {
+                            "op": "type",
+                            "value": {
+                              "op": "path",
+                              "from": "cellTestimonyValue",
+                              "path": ""
+                            }
+                          },
+                          "right": {
+                            "op": "literal",
+                            "value": "array"
+                          }
+                        },
+                        "then": {
+                          "op": "path",
+                          "from": "cellTestimonyValue",
+                          "path": ""
+                        },
+                        "else": {
+                          "op": "array",
+                          "items": []
+                        }
+                      },
+                      "edgeTestimony": {
+                        "op": "if",
+                        "when": {
+                          "op": "structural-equals",
+                          "left": {
+                            "op": "type",
+                            "value": {
+                              "op": "path",
+                              "from": "edgeTestimonyValue",
+                              "path": ""
+                            }
+                          },
+                          "right": {
+                            "op": "literal",
+                            "value": "array"
+                          }
+                        },
+                        "then": {
+                          "op": "path",
+                          "from": "edgeTestimonyValue",
+                          "path": ""
+                        },
+                        "else": {
+                          "op": "array",
+                          "items": []
+                        }
+                      },
+                      "plannedCells": {
+                        "op": "path",
+                        "from": "plannedCells",
+                        "path": ""
+                      }
+                    }
+                  },
+                  {
+                    "op": "if",
+                    "when": {
+                      "op": "structural-equals",
+                      "left": {
+                        "op": "type",
+                        "value": {
+                          "op": "path",
+                          "from": "scenarioValue",
+                          "path": ""
+                        }
+                      },
+                      "right": {
+                        "op": "literal",
+                        "value": "null"
+                      }
+                    },
+                    "then": {
+                      "op": "literal",
+                      "value": null
+                    },
+                    "else": {
+                      "op": "object",
+                      "fields": {
+                        "scenarioId": {
+                          "op": "path",
+                          "from": "scenarioValue",
+                          "path": ""
+                        }
                       }
                     }
                   }
-                }
-              ]
+                ]
+              }
             }
           }
         }
@@ -1758,109 +1899,129 @@
       "expression": {
         "op": "let",
         "bindings": {
-          "namespaceId": {
+          "selection": {
             "op": "path",
-            "from": "selection",
-            "path": "namespaceId"
+            "from": "input",
+            "path": "selection"
           },
-          "scenarioId": {
+          "target": {
             "op": "path",
-            "from": "selection",
-            "path": "scenarioId"
+            "from": "input",
+            "path": "target"
+          },
+          "input": {
+            "op": "path",
+            "from": "input",
+            "path": "input"
           }
         },
         "value": {
-          "op": "merge",
-          "values": [
-            {
-              "op": "object",
-              "fields": {
-                "requestType": {
-                  "op": "literal",
-                  "value": "scenario-execution-request.v1"
-                },
-                "capabilityId": {
-                  "op": "path",
-                  "from": "selection",
-                  "path": "capabilityId"
-                },
-                "target": {
-                  "op": "path",
-                  "from": "target",
-                  "path": ""
-                },
-                "input": {
-                  "op": "path",
-                  "from": "input",
-                  "path": ""
-                }
-              }
+          "op": "let",
+          "bindings": {
+            "namespaceId": {
+              "op": "path",
+              "from": "selection",
+              "path": "namespaceId"
             },
-            {
-              "op": "if",
-              "when": {
-                "op": "structural-equals",
-                "left": {
-                  "op": "type",
-                  "value": {
-                    "op": "path",
-                    "from": "selection",
-                    "path": "namespaceId"
-                  }
-                },
-                "right": {
-                  "op": "literal",
-                  "value": "null"
-                }
-              },
-              "then": {
-                "op": "literal",
-                "value": null
-              },
-              "else": {
-                "op": "object",
-                "fields": {
-                  "namespaceId": {
-                    "op": "path",
-                    "from": "selection",
-                    "path": "namespaceId"
-                  }
-                }
-              }
-            },
-            {
-              "op": "if",
-              "when": {
-                "op": "structural-equals",
-                "left": {
-                  "op": "type",
-                  "value": {
-                    "op": "path",
-                    "from": "selection",
-                    "path": "scenarioId"
-                  }
-                },
-                "right": {
-                  "op": "literal",
-                  "value": "null"
-                }
-              },
-              "then": {
-                "op": "literal",
-                "value": null
-              },
-              "else": {
-                "op": "object",
-                "fields": {
-                  "scenarioId": {
-                    "op": "path",
-                    "from": "selection",
-                    "path": "scenarioId"
-                  }
-                }
-              }
+            "scenarioId": {
+              "op": "path",
+              "from": "selection",
+              "path": "scenarioId"
             }
-          ]
+          },
+          "value": {
+            "op": "merge",
+            "values": [
+              {
+                "op": "object",
+                "fields": {
+                  "requestType": {
+                    "op": "literal",
+                    "value": "scenario-execution-request.v1"
+                  },
+                  "capabilityId": {
+                    "op": "path",
+                    "from": "selection",
+                    "path": "capabilityId"
+                  },
+                  "target": {
+                    "op": "path",
+                    "from": "target",
+                    "path": ""
+                  },
+                  "input": {
+                    "op": "path",
+                    "from": "input",
+                    "path": ""
+                  }
+                }
+              },
+              {
+                "op": "if",
+                "when": {
+                  "op": "structural-equals",
+                  "left": {
+                    "op": "type",
+                    "value": {
+                      "op": "path",
+                      "from": "selection",
+                      "path": "namespaceId"
+                    }
+                  },
+                  "right": {
+                    "op": "literal",
+                    "value": "null"
+                  }
+                },
+                "then": {
+                  "op": "literal",
+                  "value": null
+                },
+                "else": {
+                  "op": "object",
+                  "fields": {
+                    "namespaceId": {
+                      "op": "path",
+                      "from": "selection",
+                      "path": "namespaceId"
+                    }
+                  }
+                }
+              },
+              {
+                "op": "if",
+                "when": {
+                  "op": "structural-equals",
+                  "left": {
+                    "op": "type",
+                    "value": {
+                      "op": "path",
+                      "from": "selection",
+                      "path": "scenarioId"
+                    }
+                  },
+                  "right": {
+                    "op": "literal",
+                    "value": "null"
+                  }
+                },
+                "then": {
+                  "op": "literal",
+                  "value": null
+                },
+                "else": {
+                  "op": "object",
+                  "fields": {
+                    "scenarioId": {
+                      "op": "path",
+                      "from": "selection",
+                      "path": "scenarioId"
+                    }
+                  }
+                }
+              }
+            ]
+          }
         }
       }
     }

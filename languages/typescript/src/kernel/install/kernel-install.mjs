@@ -125,6 +125,7 @@ const NODE_KERNEL_INPUTS = Object.freeze([
   ['languages/typescript/runtimes/node', 'languages/typescript/runtimes/node'],
   ['languages/typescript/dist', 'languages/typescript/dist'],
   ['kernel/semantic-authority', 'kernel/semantic-authority'],
+  ['kernel/schemas', 'kernel/schemas'],
   ['languages/typescript/node_modules', 'languages/typescript/node_modules']
 ]);
 
@@ -569,7 +570,7 @@ export function installKernel(options = {}) {
   if (!fs.existsSync(path.join(sourceRoot, NODE_KERNEL_ENTRY))) {
     throw new KernelInstallError('KERNEL_SOURCE_NOT_FOUND', `No ${NODE_KERNEL_ENTRY} under ${sourceRoot}.`, 4);
   }
-  const dirtyScope = ['languages/typescript/src/kernel', 'languages/typescript/runtimes/node', 'kernel/semantic-authority'];
+  const dirtyScope = ['languages/typescript/src/kernel', 'languages/typescript/runtimes/node', 'kernel/semantic-authority', 'kernel/schemas'];
   const dirty = git(sourceRoot, ['status', '--porcelain', '--', ...dirtyScope, ':(exclude)languages/typescript/src/kernel/install']);
   if (dirty === null) throw new KernelInstallError('KERNEL_SOURCE_NOT_A_REPOSITORY', `${sourceRoot} is not a git checkout.`, 4);
   if (dirty.length > 0 && options.allowDirty !== true) {
